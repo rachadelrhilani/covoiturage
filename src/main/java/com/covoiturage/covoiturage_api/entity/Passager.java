@@ -8,8 +8,10 @@ import java.util.List;
 
 @Entity
 @Table(name = "passagers")
-@Getter @Setter
-@NoArgsConstructor @AllArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
 public class Passager {
 
@@ -25,6 +27,10 @@ public class Passager {
 
     @Column(nullable = false, unique = true)
     private String email;
+
+    @OneToOne
+    @JoinColumn(name = "utilisateur_id", nullable = false, unique = true)
+    private Utilisateur utilisateur;
 
     @Column(nullable = false)
     private String telephone;

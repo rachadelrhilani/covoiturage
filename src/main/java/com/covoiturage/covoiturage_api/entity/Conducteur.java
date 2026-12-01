@@ -8,8 +8,10 @@ import java.util.List;
 
 @Entity
 @Table(name = "conducteurs")
-@Getter @Setter
-@NoArgsConstructor @AllArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
 public class Conducteur {
 
@@ -35,6 +37,10 @@ public class Conducteur {
     @OneToMany(mappedBy = "conducteur", fetch = FetchType.LAZY)
     @Builder.Default
     private List<Vehicule> vehicules = new ArrayList<>();
+
+    @OneToOne
+    @JoinColumn(name = "utilisateur_id", nullable = false, unique = true)
+    private Utilisateur utilisateur;
 
     @OneToMany(mappedBy = "conducteur", fetch = FetchType.LAZY)
     @Builder.Default
