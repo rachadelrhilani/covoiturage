@@ -278,4 +278,12 @@ public class TrajetServiceImpl implements TrajetService {
 
         return trajet;
     }
+
+
+    /* public Trajet trajetMontant(){
+        return trajetRepository.findAll().stream()
+        .filter(t -> t.getReservations() != null)
+        .sorted(Comparator.comparingDouble((t)-> t.).reversed())
+        .limit(1);
+    } */
 }
