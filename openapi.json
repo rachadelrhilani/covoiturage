@@ -1,0 +1,2284 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Covoiturage API",
+    "version": "1.0.0",
+    "description": "API REST de covoiturage (Spring Boot). Authentification HTTP Basic, sessions stateless (CSRF désactivé, CORS activé). Routes /api/auth/**, Swagger UI et /v3/api-docs/** publiques ; toutes les autres exigent une authentification Basic."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Serveur de développement local"
+    }
+  ],
+  "security": [
+    {
+      "basicAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Authentification",
+      "description": "Inscription des conducteurs et passagers (public)"
+    },
+    {
+      "name": "Conducteurs",
+      "description": "Gestion des profils conducteurs"
+    },
+    {
+      "name": "Passagers",
+      "description": "Gestion des profils passagers et historique de réservations"
+    },
+    {
+      "name": "Véhicules",
+      "description": "Gestion des véhicules des conducteurs"
+    },
+    {
+      "name": "Trajets",
+      "description": "Publication, recherche et cycle de vie des trajets"
+    },
+    {
+      "name": "Réservations",
+      "description": "Création, consultation et annulation des réservations"
+    }
+  ],
+  "paths": {
+    "/api/auth/register/conducteur": {
+      "post": {
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Inscrire un nouveau conducteur",
+        "operationId": "Inscription_Conducteur",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterConducteurRequest"
+              },
+              "example": {
+                "nom": "El Rhilani",
+                "prenom": "Rachid",
+                "email": "conducteur@example.com",
+                "motDePasse": "password123",
+                "telephone": "0612345678",
+                "numeroPermis": "AB123456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/auth/register/passager": {
+      "post": {
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Inscrire un nouveau passager",
+        "operationId": "Inscription_Passager",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPassagerRequest"
+              },
+              "example": {
+                "nom": "El Rhilani",
+                "prenom": "Rachid",
+                "email": "passager@example.com",
+                "motDePasse": "password123",
+                "telephone": "0612345678"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/conducteurs": {
+      "post": {
+        "tags": [
+          "Conducteurs"
+        ],
+        "summary": "Créer un profil conducteur",
+        "operationId": "Cr_er_un_conducteur",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConducteurRequest"
+              },
+              "example": {
+                "nom": "El Rhilani",
+                "prenom": "Rachid",
+                "email": "conducteur@example.com",
+                "telephone": "0612345678",
+                "numeroPermis": "AB123456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConducteurResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Conducteurs"
+        ],
+        "summary": "Lister tous les conducteurs",
+        "operationId": "Lister_les_conducteurs",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConducteurResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/conducteurs/{id}": {
+      "get": {
+        "tags": [
+          "Conducteurs"
+        ],
+        "summary": "Consulter les informations d'un conducteur",
+        "operationId": "Consulter_un_conducteur",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConducteurResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Conducteurs"
+        ],
+        "summary": "Modifier le profil d'un conducteur",
+        "operationId": "Modifier_un_conducteur",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConducteurRequest"
+              },
+              "example": {
+                "nom": "El Rhilani",
+                "prenom": "Rachid",
+                "email": "conducteur@example.com",
+                "telephone": "0612345678",
+                "numeroPermis": "AB123456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConducteurResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/conducteurs/recherche": {
+      "get": {
+        "tags": [
+          "Conducteurs"
+        ],
+        "summary": "Rechercher un conducteur par nom ou email",
+        "operationId": "Rechercher_des_conducteurs",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Rachid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConducteurResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/passagers": {
+      "post": {
+        "tags": [
+          "Passagers"
+        ],
+        "summary": "Créer un profil passager",
+        "operationId": "Cr_er_un_passager",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassagerRequest"
+              },
+              "example": {
+                "nom": "El Rhilani",
+                "prenom": "Rachid",
+                "email": "passager@example.com",
+                "telephone": "0612345678"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassagerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Passagers"
+        ],
+        "summary": "Lister tous les passagers",
+        "operationId": "Lister_les_passagers",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PassagerResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/passagers/{id}": {
+      "get": {
+        "tags": [
+          "Passagers"
+        ],
+        "summary": "Consulter le profil d'un passager",
+        "operationId": "Consulter_un_passager",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassagerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Passagers"
+        ],
+        "summary": "Modifier les informations d'un passager",
+        "operationId": "Modifier_un_passager",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassagerRequest"
+              },
+              "example": {
+                "nom": "El Rhilani",
+                "prenom": "Rachid",
+                "email": "passager@example.com",
+                "telephone": "0612345678"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassagerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/passagers/recherche": {
+      "get": {
+        "tags": [
+          "Passagers"
+        ],
+        "summary": "Rechercher un passager par email",
+        "operationId": "Rechercher_un_passager_par_email",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "email"
+            },
+            "example": "passager@example.com"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassagerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/passagers/{id}/reservations": {
+      "get": {
+        "tags": [
+          "Passagers"
+        ],
+        "summary": "Consulter l'historique des réservations d'un passager",
+        "operationId": "Historique_des_r_servations_d_un_passager",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReservationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/vehicules": {
+      "post": {
+        "tags": [
+          "Véhicules"
+        ],
+        "summary": "Ajouter un véhicule à un conducteur",
+        "operationId": "Ajouter_un_v_hicule",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehiculeRequest"
+              },
+              "example": {
+                "marque": "Renault",
+                "modele": "Clio",
+                "immatriculation": "AB-123-CD",
+                "couleur": "Bleu",
+                "capacite": 4,
+                "conducteurId": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/vehicules/{id}": {
+      "put": {
+        "tags": [
+          "Véhicules"
+        ],
+        "summary": "Modifier les informations d'un véhicule",
+        "operationId": "Modifier_un_v_hicule",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehiculeRequest"
+              },
+              "example": {
+                "marque": "Renault",
+                "modele": "Clio",
+                "immatriculation": "AB-123-CD",
+                "couleur": "Bleu",
+                "capacite": 4,
+                "conducteurId": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Véhicules"
+        ],
+        "summary": "Consulter un véhicule",
+        "operationId": "Consulter_un_v_hicule",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Véhicules"
+        ],
+        "summary": "Supprimer un véhicule non associé à un trajet",
+        "operationId": "Supprimer_un_v_hicule",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "conducteurId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Succès (aucun contenu)"
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/conducteurs/{conducteurId}/vehicules": {
+      "get": {
+        "tags": [
+          "Véhicules"
+        ],
+        "summary": "Lister les véhicules d'un conducteur",
+        "operationId": "Lister_les_v_hicules_d_un_conducteur",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conducteurId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehiculeResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/trajets": {
+      "post": {
+        "tags": [
+          "Trajets"
+        ],
+        "summary": "Publier un nouveau trajet multi-étapes",
+        "operationId": "Publier_un_trajet",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrajetRequest"
+              },
+              "example": {
+                "conducteurId": 1,
+                "vehiculeId": 1,
+                "placesPropose": 3,
+                "pointsArret": [
+                  {
+                    "ville": "Paris",
+                    "ordre": 0,
+                    "heureDePassage": "2024-12-15T08:00:00",
+                    "prix": 0
+                  },
+                  {
+                    "ville": "Lyon",
+                    "ordre": 1,
+                    "heureDePassage": "2024-12-15T12:00:00",
+                    "prix": 25
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/trajets/{id}": {
+      "get": {
+        "tags": [
+          "Trajets"
+        ],
+        "summary": "Consulter le détail complet d'un trajet",
+        "operationId": "Consulter_un_trajet",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/trajets/{id}/reservations": {
+      "get": {
+        "tags": [
+          "Trajets"
+        ],
+        "summary": "Consulter les réservations d'un trajet (conducteur propriétaire)",
+        "operationId": "R_servations_d_un_trajet",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "conducteurId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReservationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/trajets/recherche": {
+      "get": {
+        "tags": [
+          "Trajets"
+        ],
+        "summary": "Rechercher des trajets multi-étapes disponibles avec pagination",
+        "operationId": "Rechercher_des_trajets",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "villeDepart",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Paris"
+          },
+          {
+            "name": "villeArrivee",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Lyon"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2024-12-15"
+          },
+          {
+            "name": "prixMax",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "example": 50
+          },
+          {
+            "name": "nbPlaces",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "example": 1
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10
+            },
+            "example": 10
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageTrajetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/trajets/{id}/terminer": {
+      "patch": {
+        "tags": [
+          "Trajets"
+        ],
+        "summary": "Marquer un trajet comme terminé",
+        "operationId": "Terminer_un_trajet",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "conducteurId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/trajets/{id}/annuler": {
+      "patch": {
+        "tags": [
+          "Trajets"
+        ],
+        "summary": "Annuler un trajet et toutes ses réservations confirmées",
+        "operationId": "Annuler_un_trajet",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "conducteurId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/reservations": {
+      "post": {
+        "tags": [
+          "Réservations"
+        ],
+        "summary": "Réserver une ou plusieurs places sur un trajet",
+        "operationId": "R_server_des_places",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationRequest"
+              },
+              "example": {
+                "passagerId": 2,
+                "trajetId": 1,
+                "villeMontee": "Paris",
+                "villeDescente": "Lyon",
+                "nbrPlaces": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/reservations/passager/{passagerId}": {
+      "get": {
+        "tags": [
+          "Réservations"
+        ],
+        "summary": "Consulter les réservations d'un passager",
+        "operationId": "R_servations_d_un_passager",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "passagerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReservationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    },
+    "/api/reservations/{id}/annuler": {
+      "patch": {
+        "tags": [
+          "Réservations"
+        ],
+        "summary": "Annuler une réservation (jusqu'à 24h avant le départ)",
+        "operationId": "Annuler_une_r_servation",
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "passagerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "404": {
+            "description": "Ressource introuvable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "basicAuth": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "Authentification HTTP Basic (email + mot de passe). Requise sauf /api/auth/** et Swagger."
+      }
+    },
+    "schemas": {
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "utilisateurId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "profilId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "nom": {
+            "type": "string",
+            "example": "El Rhilani"
+          },
+          "prenom": {
+            "type": "string",
+            "example": "Rachid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "rachid@example.com"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CONDUCTEUR",
+              "PASSAGER"
+            ],
+            "example": "CONDUCTEUR"
+          }
+        }
+      },
+      "RegisterConducteurRequest": {
+        "type": "object",
+        "required": [
+          "nom",
+          "prenom",
+          "email",
+          "motDePasse",
+          "telephone",
+          "numeroPermis"
+        ],
+        "properties": {
+          "nom": {
+            "type": "string",
+            "example": "El Rhilani"
+          },
+          "prenom": {
+            "type": "string",
+            "example": "Rachid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "conducteur@example.com"
+          },
+          "motDePasse": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "example": "password123"
+          },
+          "telephone": {
+            "type": "string",
+            "example": "0612345678"
+          },
+          "numeroPermis": {
+            "type": "string",
+            "example": "AB123456"
+          }
+        }
+      },
+      "RegisterPassagerRequest": {
+        "type": "object",
+        "required": [
+          "nom",
+          "prenom",
+          "email",
+          "motDePasse",
+          "telephone"
+        ],
+        "properties": {
+          "nom": {
+            "type": "string",
+            "example": "El Rhilani"
+          },
+          "prenom": {
+            "type": "string",
+            "example": "Rachid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "passager@example.com"
+          },
+          "motDePasse": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "example": "password123"
+          },
+          "telephone": {
+            "type": "string",
+            "example": "0612345678"
+          }
+        }
+      },
+      "ConducteurRequest": {
+        "type": "object",
+        "required": [
+          "nom",
+          "prenom",
+          "email",
+          "telephone",
+          "numeroPermis"
+        ],
+        "properties": {
+          "nom": {
+            "type": "string",
+            "example": "El Rhilani"
+          },
+          "prenom": {
+            "type": "string",
+            "example": "Rachid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "conducteur@example.com"
+          },
+          "telephone": {
+            "type": "string",
+            "example": "0612345678"
+          },
+          "numeroPermis": {
+            "type": "string",
+            "example": "AB123456"
+          }
+        }
+      },
+      "ConducteurResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "nom": {
+            "type": "string",
+            "example": "El Rhilani"
+          },
+          "prenom": {
+            "type": "string",
+            "example": "Rachid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "conducteur@example.com"
+          },
+          "telephone": {
+            "type": "string",
+            "example": "0612345678"
+          },
+          "numeroPermis": {
+            "type": "string",
+            "example": "AB123456"
+          }
+        }
+      },
+      "PassagerRequest": {
+        "type": "object",
+        "required": [
+          "nom",
+          "prenom",
+          "email",
+          "telephone"
+        ],
+        "properties": {
+          "nom": {
+            "type": "string",
+            "example": "El Rhilani"
+          },
+          "prenom": {
+            "type": "string",
+            "example": "Rachid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "passager@example.com"
+          },
+          "telephone": {
+            "type": "string",
+            "example": "0612345678"
+          }
+        }
+      },
+      "PassagerResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "nom": {
+            "type": "string",
+            "example": "El Rhilani"
+          },
+          "prenom": {
+            "type": "string",
+            "example": "Rachid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "passager@example.com"
+          },
+          "telephone": {
+            "type": "string",
+            "example": "0612345678"
+          }
+        }
+      },
+      "PointArretRequest": {
+        "type": "object",
+        "required": [
+          "ville",
+          "ordre",
+          "heureDePassage",
+          "prix"
+        ],
+        "properties": {
+          "ville": {
+            "type": "string",
+            "example": "Paris"
+          },
+          "ordre": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 0
+          },
+          "heureDePassage": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-12-15T08:00:00"
+          },
+          "prix": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          }
+        }
+      },
+      "PointArretResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "ville": {
+            "type": "string",
+            "example": "Paris"
+          },
+          "ordre": {
+            "type": "integer",
+            "example": 0
+          },
+          "heureDePassage": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-12-15T08:00:00"
+          },
+          "prix": {
+            "type": "number",
+            "example": 0
+          }
+        }
+      },
+      "TrajetRequest": {
+        "type": "object",
+        "required": [
+          "conducteurId",
+          "vehiculeId",
+          "placesPropose",
+          "pointsArret"
+        ],
+        "properties": {
+          "conducteurId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "vehiculeId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "placesPropose": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 3
+          },
+          "pointsArret": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/PointArretRequest"
+            },
+            "example": [
+              {
+                "ville": "Paris",
+                "ordre": 0,
+                "heureDePassage": "2024-12-15T08:00:00",
+                "prix": 0
+              },
+              {
+                "ville": "Lyon",
+                "ordre": 1,
+                "heureDePassage": "2024-12-15T12:00:00",
+                "prix": 25
+              }
+            ]
+          }
+        }
+      },
+      "TrajetResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "villeDepart": {
+            "type": "string",
+            "example": "Paris"
+          },
+          "villeArrivee": {
+            "type": "string",
+            "example": "Lyon"
+          },
+          "dateDepart": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-12-15T08:00:00"
+          },
+          "placesPropose": {
+            "type": "integer",
+            "example": 3
+          },
+          "placesRestantes": {
+            "type": "integer",
+            "example": 2
+          },
+          "prixSegment": {
+            "type": "number",
+            "example": 25
+          },
+          "statut": {
+            "type": "string",
+            "enum": [
+              "PUBLIE",
+              "COMPLET",
+              "TERMINE",
+              "ANNULE"
+            ],
+            "example": "PUBLIE"
+          },
+          "conducteur": {
+            "$ref": "#/components/schemas/ConducteurResponse"
+          },
+          "vehicule": {
+            "$ref": "#/components/schemas/VehiculeResponse"
+          },
+          "pointsArret": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointArretResponse"
+            }
+          }
+        }
+      },
+      "VehiculeRequest": {
+        "type": "object",
+        "required": [
+          "marque",
+          "modele",
+          "immatriculation",
+          "couleur",
+          "capacite",
+          "conducteurId"
+        ],
+        "properties": {
+          "marque": {
+            "type": "string",
+            "example": "Renault"
+          },
+          "modele": {
+            "type": "string",
+            "example": "Clio"
+          },
+          "immatriculation": {
+            "type": "string",
+            "example": "AB-123-CD"
+          },
+          "couleur": {
+            "type": "string",
+            "example": "Bleu"
+          },
+          "capacite": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "example": 4
+          },
+          "conducteurId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          }
+        }
+      },
+      "VehiculeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "marque": {
+            "type": "string",
+            "example": "Renault"
+          },
+          "modele": {
+            "type": "string",
+            "example": "Clio"
+          },
+          "immatriculation": {
+            "type": "string",
+            "example": "AB-123-CD"
+          },
+          "couleur": {
+            "type": "string",
+            "example": "Bleu"
+          },
+          "capacite": {
+            "type": "integer",
+            "example": 4
+          },
+          "conducteurId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "conducteurNomComplet": {
+            "type": "string",
+            "example": "Rachid El Rhilani"
+          }
+        }
+      },
+      "ReservationRequest": {
+        "type": "object",
+        "required": [
+          "passagerId",
+          "trajetId",
+          "villeMontee",
+          "villeDescente",
+          "nbrPlaces"
+        ],
+        "properties": {
+          "passagerId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 2
+          },
+          "trajetId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "villeMontee": {
+            "type": "string",
+            "example": "Paris"
+          },
+          "villeDescente": {
+            "type": "string",
+            "example": "Lyon"
+          },
+          "nbrPlaces": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1
+          }
+        }
+      },
+      "ReservationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "trajetId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "passagerId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 2
+          },
+          "passagerNomComplet": {
+            "type": "string",
+            "example": "Rachid El Rhilani"
+          },
+          "villeMontee": {
+            "type": "string",
+            "example": "Paris"
+          },
+          "villeDescente": {
+            "type": "string",
+            "example": "Lyon"
+          },
+          "nbrPlaces": {
+            "type": "integer",
+            "example": 1
+          },
+          "montantTotal": {
+            "type": "number",
+            "example": 25
+          },
+          "dateReservation": {
+            "type": "string",
+            "format": "date",
+            "example": "2024-12-10"
+          },
+          "statut": {
+            "type": "string",
+            "enum": [
+              "CONFIRMEE",
+              "ANNULEE"
+            ],
+            "example": "CONFIRMEE"
+          }
+        }
+      },
+      "PageTrajetResponse": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrajetResponse"
+            }
+          },
+          "totalElements": {
+            "type": "integer",
+            "example": 5
+          },
+          "totalPages": {
+            "type": "integer",
+            "example": 1
+          },
+          "number": {
+            "type": "integer",
+            "example": 0
+          },
+          "size": {
+            "type": "integer",
+            "example": 10
+          },
+          "first": {
+            "type": "boolean",
+            "example": true
+          },
+          "last": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "example": 400
+          },
+          "error": {
+            "type": "string",
+            "example": "Bad Request"
+          },
+          "message": {
+            "type": "string",
+            "example": "Message d'erreur"
+          },
+          "path": {
+            "type": "string",
+            "example": "/api/trajets"
+          }
+        }
+      }
+    }
+  }
+}
