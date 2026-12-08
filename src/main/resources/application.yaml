@@ -35,6 +35,15 @@ springdoc:
   api-docs:
     path: /v3/api-docs
 
+application:
+  security:
+    jwt:
+      secret-key: ${JWT_SECRET}
+      access-token:
+        expiration: ${JWT_ACCESS_EXPIRATION:900000}     # 15 minutes (en ms)
+      refresh-token:
+        expiration: ${JWT_REFRESH_EXPIRATION:604800000} # 7 jours (en ms)
+
 logging:
   level:
     root: INFO
