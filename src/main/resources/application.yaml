@@ -3,9 +3,9 @@ spring:
     name: covoiturage-api
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/covoiturage_db
-    username: postgres
-    password: password
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/covoiturage_db}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -21,6 +21,10 @@ spring:
   sql:
     init:
       mode: always
+
+  docker:
+    compose:
+      enabled: false
 
   mvc:
     problemdetails:
