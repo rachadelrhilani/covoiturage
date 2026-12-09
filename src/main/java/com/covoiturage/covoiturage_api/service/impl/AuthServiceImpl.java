@@ -5,12 +5,23 @@ import com.covoiturage.covoiturage_api.entity.*;
 import com.covoiturage.covoiturage_api.enums.RoleUtilisateur;
 import com.covoiturage.covoiturage_api.exception.BusinessRuleException; // Mappée en 409 CONFLICT
 import com.covoiturage.covoiturage_api.repository.*;
+import com.covoiturage.covoiturage_api.dto.auth.LoginRequest;
+import com.covoiturage.covoiturage_api.dto.auth.RefreshRequest;
+import com.covoiturage.covoiturage_api.dto.auth.TokenResponse;
+import com.covoiturage.covoiturage_api.entity.RefreshToken;
+import com.covoiturage.covoiturage_api.service.JwtService;
 import com.covoiturage.covoiturage_api.service.AuthService;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
 
 @Service
 @RequiredArgsConstructor
@@ -20,6 +31,58 @@ public class AuthServiceImpl implements AuthService {
     private final ConducteurRepository conducteurRepository;
     private final PassagerRepository passagerRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final JwtService jwtService;
+    private final com.covoiturage.covoiturage_api.config.JwtProperties jwtProperties;
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    @Override
+    @Transactional
+    public TokenResponse login(LoginRequest request) {
+        Utilisateur user = utilisateurRepository.findByEmail(request.getEmail())
+                .filter(u -> passwordEncoder.matches(request.getMotDePasse(), u.getMotDePasse()) && u.isEnabled())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants invalides"));
+        return issueTokens(user);
+    }
+
+    @Override
+    @Transactional
+    public TokenResponse refresh(RefreshRequest request) {
+        String hash = hashToken(request.getRefreshToken());
+        RefreshToken old = refreshTokenRepository.findByTokenHash(hash)
+                .filter(token -> !token.isRevoked() && token.getExpiresAt().isAfter(Instant.now()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token invalide ou expiré"));
+        old.setRevoked(true);
+        refreshTokenRepository.save(old);
+        if (!old.getUtilisateur().isEnabled()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Compte désactivé");
+        return issueTokens(old.getUtilisateur());
+    }
+
+    @Override
+    @Transactional
+    public void logout(RefreshRequest request) {
+        refreshTokenRepository.findByTokenHash(hashToken(request.getRefreshToken()))
+                .filter(token -> !token.isRevoked() && token.getExpiresAt().isAfter(Instant.now()))
+                .ifPresent(token -> { token.setRevoked(true); refreshTokenRepository.save(token); });
+    }
+
+    private TokenResponse issueTokens(Utilisateur user) {
+        byte[] random = new byte[32];
+        secureRandom.nextBytes(random);
+        String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        refreshTokenRepository.save(RefreshToken.builder().tokenHash(hashToken(refresh)).utilisateur(user)
+                .expiresAt(Instant.now().plus(jwtProperties.refreshTokenDuration())).revoked(false).build());
+        return TokenResponse.builder().accessToken(jwtService.generateAccessToken(user)).refreshToken(refresh)
+                .tokenType("Bearer").expiresIn(jwtService.getAccessTokenDurationSeconds()).utilisateurId(user.getId())
+                .email(user.getEmail()).role(user.getRole()).build();
+    }
+
+    private String hashToken(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
+    }
 
     @Override
     @Transactional
