@@ -10,15 +10,20 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import com.covoiturage.covoiturage_api.security.JwtAuthenticationFilter;
 
 @Configuration 
 @EnableWebSecurity 
 public class SecurityConfig {
 
     private final SecurityErrorHandlers securityErrorHandlers;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    public SecurityConfig(SecurityErrorHandlers securityErrorHandlers) {
+    public SecurityConfig(SecurityErrorHandlers securityErrorHandlers,
+                          JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.securityErrorHandlers = securityErrorHandlers;
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
 
     @Bean 
@@ -42,7 +47,7 @@ public class SecurityConfig {
                 .authenticationEntryPoint(securityErrorHandlers)
                 .accessDeniedHandler(securityErrorHandlers)
             )
-            .httpBasic(Customizer.withDefaults());
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
             return http.build();
     }
     @Bean
