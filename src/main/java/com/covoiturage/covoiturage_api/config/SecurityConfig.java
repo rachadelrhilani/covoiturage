@@ -15,6 +15,12 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity 
 public class SecurityConfig {
 
+    private final SecurityErrorHandlers securityErrorHandlers;
+
+    public SecurityConfig(SecurityErrorHandlers securityErrorHandlers) {
+        this.securityErrorHandlers = securityErrorHandlers;
+    }
+
     @Bean 
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception{
         http
@@ -31,6 +37,10 @@ public class SecurityConfig {
                     "/v3/api-docs/**"
                 ).permitAll()
                 .anyRequest().authenticated()
+            )
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint(securityErrorHandlers)
+                .accessDeniedHandler(securityErrorHandlers)
             )
             .httpBasic(Customizer.withDefaults());
             return http.build();
