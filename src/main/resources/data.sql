@@ -22,12 +22,12 @@ INSERT INTO conducteurs (id, nom, prenom, email, telephone, numero_permis, utili
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. Insertion des véhicules
-INSERT INTO vehicules (id, marque, modele, immatriculation, capacite, conducteur_id) VALUES
-(1, 'Dacia', 'Logan', '12345-A-1', 4, 1),
-(2, 'Renault', 'Clio 5', '23456-B-26', 4, 2),
-(3, 'Peugeot', '208', '34567-D-6', 3, 3),
-(4, 'Volkswagen', 'Golf 8', '45678-E-1', 4, 4),
-(5, 'Hyundai', 'Tucson', '56789-H-26', 5, 5)
+INSERT INTO vehicules (id, marque, modele, couleur, immatriculation, capacite, conducteur_id) VALUES
+(1, 'Dacia', 'Logan', 'Gris', '12345-A-1', 4, 1),
+(2, 'Renault', 'Clio 5', 'Noir', '23456-B-26', 4, 2),
+(3, 'Peugeot', '208', 'Blanc', '34567-D-6', 3, 3),
+(4, 'Volkswagen', 'Golf 8', 'Bleu', '45678-E-1', 4, 4),
+(5, 'Hyundai', 'Tucson', 'Gris', '56789-H-26', 5, 5)
 ON CONFLICT (id) DO NOTHING;
 
 -- 4. Insertion des passagers liés à utilisateur_id (6 à 10)
