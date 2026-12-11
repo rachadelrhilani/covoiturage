@@ -10,7 +10,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import com.covoiturage.covoiturage_api.entity.Utilisateur;
 
 import java.util.List;
 
@@ -24,8 +27,11 @@ public class PassagerController {
 
     @PostMapping
     @Operation(summary = "Créer un profil passager")
-    public ResponseEntity<PassagerResponse> creerPassager(@Valid @RequestBody PassagerRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(passagerService.creerPassager(request));
+    @PreAuthorize("hasRole('PASSAGER')")
+    public ResponseEntity<PassagerResponse> creerPassager(
+            @AuthenticationPrincipal Utilisateur utilisateur,
+            @Valid @RequestBody PassagerRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(passagerService.creerPassager(utilisateur, request));
     }
 
     @GetMapping
@@ -40,12 +46,13 @@ public class PassagerController {
         return ResponseEntity.ok(passagerService.consulterPassager(id));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/me")
     @Operation(summary = "Modifier les informations d'un passager")
+    @PreAuthorize("hasRole('PASSAGER')")
     public ResponseEntity<PassagerResponse> modifierPassager(
-            @PathVariable Long id,
+            @AuthenticationPrincipal Utilisateur utilisateur,
             @Valid @RequestBody PassagerRequest request) {
-        return ResponseEntity.ok(passagerService.modifierPassager(id, request));
+        return ResponseEntity.ok(passagerService.modifierPassager(utilisateur, request));
     }
 
     @GetMapping("/recherche")
@@ -54,9 +61,11 @@ public class PassagerController {
         return ResponseEntity.ok(passagerService.rechercherParEmail(email));
     }
 
-    @GetMapping("/{id}/reservations")
+    @GetMapping("/me/reservations")
     @Operation(summary = "Consulter l'historique des réservations d'un passager")
-    public ResponseEntity<List<ReservationResponse>> consulterHistoriqueReservations(@PathVariable Long id) {
-        return ResponseEntity.ok(passagerService.consulterHistoriqueReservations(id));
+    @PreAuthorize("hasRole('PASSAGER')")
+    public ResponseEntity<List<ReservationResponse>> consulterHistoriqueReservations(
+            @AuthenticationPrincipal Utilisateur utilisateur) {
+        return ResponseEntity.ok(passagerService.consulterHistoriqueReservations(utilisateur));
     }
 }

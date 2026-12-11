@@ -3,10 +3,13 @@ package com.covoiturage.covoiturage_api.service.impl;
 import com.covoiturage.covoiturage_api.dto.request.ConducteurRequest;
 import com.covoiturage.covoiturage_api.dto.response.ConducteurResponse;
 import com.covoiturage.covoiturage_api.entity.Conducteur;
+import com.covoiturage.covoiturage_api.entity.Utilisateur;
+import com.covoiturage.covoiturage_api.enums.RoleUtilisateur;
 import com.covoiturage.covoiturage_api.exception.BusinessRuleException;
 import com.covoiturage.covoiturage_api.exception.ResourceNotFoundException;
 import com.covoiturage.covoiturage_api.mapper.ConducteurMapper;
 import com.covoiturage.covoiturage_api.repository.ConducteurRepository;
+import com.covoiturage.covoiturage_api.security.AuthenticatedUserProfiles;
 import com.covoiturage.covoiturage_api.service.ConducteurService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +29,12 @@ public class ConducteurServiceImpl implements ConducteurService {
 
     @Override
     @Transactional
-    public ConducteurResponse creerConducteur(ConducteurRequest request) {
+    public ConducteurResponse creerConducteur(Utilisateur utilisateur, ConducteurRequest request) {
+        AuthenticatedUserProfiles.requireRole(utilisateur, RoleUtilisateur.CONDUCTEUR);
+        if (utilisateur.getConducteur() != null) {
+            throw new BusinessRuleException("Un profil conducteur est déjà associé à ce compte.");
+        }
+
         if (conducteurRepository.existsByEmailIgnoreCase(request.email())) {
             log.warn("Création conducteur refusée : email déjà utilisé ({})", request.email());
             throw new BusinessRuleException("Un conducteur avec l'email '" + request.email() + "' existe déjà.");
@@ -38,6 +46,8 @@ public class ConducteurServiceImpl implements ConducteurService {
         }
 
         Conducteur conducteur = conducteurMapper.toEntity(request);
+        conducteur.setUtilisateur(utilisateur);
+        utilisateur.setConducteur(conducteur);
         Conducteur saved = conducteurRepository.save(conducteur);
 
         log.info("Conducteur créé avec succès : id={}, email={}", saved.getId(), saved.getEmail());
@@ -59,8 +69,9 @@ public class ConducteurServiceImpl implements ConducteurService {
 
     @Override
     @Transactional
-    public ConducteurResponse modifierConducteur(Long id, ConducteurRequest request) {
-        Conducteur conducteur = findConducteurOrThrow(id);
+    public ConducteurResponse modifierConducteur(Utilisateur utilisateur, ConducteurRequest request) {
+        Conducteur conducteur = AuthenticatedUserProfiles.requireConducteur(utilisateur);
+        Long id = conducteur.getId();
 
         if (conducteurRepository.existsEmailForOther(request.email(), id)) {
             log.warn("Modification conducteur {} refusée : email déjà utilisé ({})", id, request.email());

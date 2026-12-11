@@ -34,6 +34,10 @@ public class Utilisateur implements UserDetails {
     @Column(nullable = false)
     private RoleUtilisateur role;
 
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "boolean not null default true")
+    private boolean enabled = true;
+
     @OneToOne(mappedBy = "utilisateur", cascade = CascadeType.ALL)
     private Conducteur conducteur;
 
@@ -72,6 +76,6 @@ public class Utilisateur implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return enabled;
     }
 }

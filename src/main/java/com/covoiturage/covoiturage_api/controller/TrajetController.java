@@ -15,7 +15,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import com.covoiturage.covoiturage_api.entity.Utilisateur;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -31,8 +34,11 @@ public class TrajetController {
 
     @PostMapping
     @Operation(summary = "Publier un nouveau trajet multi-étapes")
-    public ResponseEntity<TrajetResponse> publierTrajet(@Valid @RequestBody TrajetRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(trajetService.publierTrajet(request));
+    @PreAuthorize("hasRole('CONDUCTEUR')")
+    public ResponseEntity<TrajetResponse> publierTrajet(
+            @AuthenticationPrincipal Utilisateur utilisateur,
+            @Valid @RequestBody TrajetRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(trajetService.publierTrajet(utilisateur, request));
     }
 
     @GetMapping("/{id}")
@@ -43,10 +49,11 @@ public class TrajetController {
 
     @GetMapping("/{id}/reservations")
     @Operation(summary = "Consulter les réservations d'un trajet (conducteur propriétaire)")
+    @PreAuthorize("hasRole('CONDUCTEUR')")
     public ResponseEntity<List<ReservationResponse>> consulterReservationsTrajet(
             @PathVariable Long id,
-            @RequestParam Long conducteurId) {
-        return ResponseEntity.ok(trajetService.consulterReservationsTrajet(id, conducteurId));
+            @AuthenticationPrincipal Utilisateur utilisateur) {
+        return ResponseEntity.ok(trajetService.consulterReservationsTrajet(id, utilisateur));
     }
 
     @GetMapping("/recherche")
@@ -68,17 +75,19 @@ public class TrajetController {
 
     @PatchMapping("/{id}/terminer")
     @Operation(summary = "Marquer un trajet comme terminé (après son heure de départ)")
+    @PreAuthorize("hasRole('CONDUCTEUR')")
     public ResponseEntity<TrajetResponse> terminerTrajet(
             @PathVariable Long id,
-            @RequestParam Long conducteurId) {
-        return ResponseEntity.ok(trajetService.terminerTrajet(id, conducteurId));
+            @AuthenticationPrincipal Utilisateur utilisateur) {
+        return ResponseEntity.ok(trajetService.terminerTrajet(id, utilisateur));
     }
 
     @PatchMapping("/{id}/annuler")
     @Operation(summary = "Annuler un trajet et toutes ses réservations confirmées")
+    @PreAuthorize("hasRole('CONDUCTEUR')")
     public ResponseEntity<TrajetResponse> annulerTrajet(
             @PathVariable Long id,
-            @RequestParam Long conducteurId) {
-        return ResponseEntity.ok(trajetService.annulerTrajet(id, conducteurId));
+            @AuthenticationPrincipal Utilisateur utilisateur) {
+        return ResponseEntity.ok(trajetService.annulerTrajet(id, utilisateur));
     }
 }

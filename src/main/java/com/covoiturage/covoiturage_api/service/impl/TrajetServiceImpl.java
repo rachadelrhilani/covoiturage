@@ -7,6 +7,7 @@ import com.covoiturage.covoiturage_api.dto.response.TrajetResponse;
 import com.covoiturage.covoiturage_api.entity.Conducteur;
 import com.covoiturage.covoiturage_api.entity.PointArret;
 import com.covoiturage.covoiturage_api.entity.Trajet;
+import com.covoiturage.covoiturage_api.entity.Utilisateur;
 import com.covoiturage.covoiturage_api.entity.Vehicule;
 import com.covoiturage.covoiturage_api.enums.StatutReservation;
 import com.covoiturage.covoiturage_api.enums.StatutTrajet;
@@ -17,13 +18,14 @@ import com.covoiturage.covoiturage_api.exception.ResourceNotFoundException;
 import com.covoiturage.covoiturage_api.mapper.PointArretMapper;
 import com.covoiturage.covoiturage_api.mapper.ReservationMapper;
 import com.covoiturage.covoiturage_api.mapper.TrajetMapper;
-import com.covoiturage.covoiturage_api.repository.ConducteurRepository;
 import com.covoiturage.covoiturage_api.repository.ReservationRepository;
 import com.covoiturage.covoiturage_api.repository.TrajetRepository;
 import com.covoiturage.covoiturage_api.repository.VehiculeRepository;
+import com.covoiturage.covoiturage_api.security.AuthenticatedUserProfiles;
 import com.covoiturage.covoiturage_api.service.TrajetService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -45,7 +47,6 @@ import java.util.Set;
 public class TrajetServiceImpl implements TrajetService {
 
     private final TrajetRepository trajetRepository;
-    private final ConducteurRepository conducteurRepository;
     private final VehiculeRepository vehiculeRepository;
     private final ReservationRepository reservationRepository;
     private final TrajetMapper trajetMapper;
@@ -54,9 +55,8 @@ public class TrajetServiceImpl implements TrajetService {
 
     @Override
     @Transactional
-    public TrajetResponse publierTrajet(TrajetRequest request) {
-        Conducteur conducteur = conducteurRepository.findById(request.conducteurId())
-                .orElseThrow(() -> new ResourceNotFoundException("Conducteur introuvable : " + request.conducteurId()));
+    public TrajetResponse publierTrajet(Utilisateur utilisateur, TrajetRequest request) {
+        Conducteur conducteur = AuthenticatedUserProfiles.requireConducteur(utilisateur);
 
         Vehicule vehicule = vehiculeRepository.findDetailById(request.vehiculeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Véhicule introuvable : " + request.vehiculeId()));
@@ -93,7 +93,7 @@ public class TrajetServiceImpl implements TrajetService {
         });
 
         Trajet saved = trajetRepository.save(trajet);
-        log.info("Trajet publié : id={}, {} -> {}", saved.getId(), saved.getVilleDepart(), saved.getVilleArrivee());
+        logBusinessEvent("trip_published", saved, conducteur.getId());
 
         return trajetMapper.toResponse(saved);
     }
@@ -109,16 +109,17 @@ public class TrajetServiceImpl implements TrajetService {
     }
 
     @Override
-    public List<ReservationResponse> consulterReservationsTrajet(Long trajetId, Long conducteurId) {
+    public List<ReservationResponse> consulterReservationsTrajet(Long trajetId, Utilisateur utilisateur) {
+        Conducteur conducteur = AuthenticatedUserProfiles.requireConducteur(utilisateur);
         Trajet trajet = trajetRepository.findDetailById(trajetId)
                 .orElseThrow(() -> {
                     log.warn("Consultation réservations refusée : trajet introuvable id={}", trajetId);
                     return new ResourceNotFoundException("Trajet introuvable avec l'identifiant : " + trajetId);
                 });
 
-        if (!trajet.getConducteur().getId().equals(conducteurId)) {
+        if (!trajet.getConducteur().getId().equals(conducteur.getId())) {
             log.warn("Consultation réservations trajet {} refusée : conducteur {} non propriétaire", trajetId,
-                    conducteurId);
+                    conducteur.getId());
             throw new AccessDeniedActionException(
                     "Vous ne pouvez consulter que les réservations de vos propres trajets.");
         }
@@ -225,8 +226,9 @@ public class TrajetServiceImpl implements TrajetService {
 
     @Override
     @Transactional
-    public TrajetResponse terminerTrajet(Long trajetId, Long conducteurId) {
-        Trajet trajet = trouverTrajetConducteur(trajetId, conducteurId);
+    public TrajetResponse terminerTrajet(Long trajetId, Utilisateur utilisateur) {
+        Conducteur conducteur = AuthenticatedUserProfiles.requireConducteur(utilisateur);
+        Trajet trajet = trouverTrajetConducteur(trajetId, conducteur);
 
         if (trajet.getStatut() != StatutTrajet.PUBLIE && trajet.getStatut() != StatutTrajet.COMPLET) {
             throw new BusinessRuleException("Impossible de terminer un trajet avec le statut : " + trajet.getStatut());
@@ -239,15 +241,16 @@ public class TrajetServiceImpl implements TrajetService {
         }
 
         trajet.setStatut(StatutTrajet.TERMINE);
-        log.info("Trajet terminé avec succès : id={}, conducteurId={}", trajetId, conducteurId);
+        logBusinessEvent("trip_ended", trajet, conducteur.getId());
 
         return trajetMapper.toResponse(trajet);
     }
 
     @Override
     @Transactional
-    public TrajetResponse annulerTrajet(Long trajetId, Long conducteurId) {
-        Trajet trajet = trouverTrajetConducteur(trajetId, conducteurId);
+    public TrajetResponse annulerTrajet(Long trajetId, Utilisateur utilisateur) {
+        Conducteur conducteur = AuthenticatedUserProfiles.requireConducteur(utilisateur);
+        Trajet trajet = trouverTrajetConducteur(trajetId, conducteur);
 
         if (trajet.getStatut() != StatutTrajet.PUBLIE && trajet.getStatut() != StatutTrajet.COMPLET) {
             throw new BusinessRuleException("Impossible d'annuler un trajet avec le statut : " + trajet.getStatut());
@@ -261,22 +264,53 @@ public class TrajetServiceImpl implements TrajetService {
                 .peek(r -> r.setStatut(StatutReservation.ANNULEE))
                 .count();
 
-        log.info("Trajet annulé : id={}, conducteurId={}, {} réservation(s) annulée(s) en cascade",
-                trajetId, conducteurId, nbAnnulees);
+        String oldBusinessId = MDC.get("business_id");
+        String oldBusinessType = MDC.get("business_type");
+        MDC.put("business_id", String.valueOf(trajetId));
+        MDC.put("business_type", "trip");
+        try {
+            log.info("business_event=trip_cancelled trip_id={} driver_id={} cancelled_reservations={}",
+                    trajetId, conducteur.getId(), nbAnnulees);
+        } finally {
+            restoreMdc("business_id", oldBusinessId);
+            restoreMdc("business_type", oldBusinessType);
+        }
 
         return trajetMapper.toResponse(trajet);
     }
 
-    private Trajet trouverTrajetConducteur(Long trajetId, Long conducteurId) {
+    private Trajet trouverTrajetConducteur(Long trajetId, Conducteur conducteur) {
         Trajet trajet = trajetRepository.findDetailById(trajetId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trajet introuvable : " + trajetId));
 
-        if (!trajet.getConducteur().getId().equals(conducteurId)) {
-            log.warn("Action refusée sur trajet {} : conducteur {} non propriétaire", trajetId, conducteurId);
+        if (!trajet.getConducteur().getId().equals(conducteur.getId())) {
+            log.warn("Action refusée sur trajet {} : conducteur {} non propriétaire", trajetId, conducteur.getId());
             throw new AccessDeniedActionException("Vous ne pouvez gérer que vos propres trajets.");
         }
 
         return trajet;
+    }
+
+    private void logBusinessEvent(String event, Trajet trajet, Long conducteurId) {
+        String oldBusinessId = MDC.get("business_id");
+        String oldBusinessType = MDC.get("business_type");
+        MDC.put("business_id", String.valueOf(trajet.getId()));
+        MDC.put("business_type", "trip");
+        try {
+            log.info("business_event={} trip_id={} driver_id={} origin={} destination={}",
+                    event, trajet.getId(), conducteurId, trajet.getVilleDepart(), trajet.getVilleArrivee());
+        } finally {
+            restoreMdc("business_id", oldBusinessId);
+            restoreMdc("business_type", oldBusinessType);
+        }
+    }
+
+    private void restoreMdc(String key, String previousValue) {
+        if (previousValue == null) {
+            MDC.remove(key);
+        } else {
+            MDC.put(key, previousValue);
+        }
     }
 
 

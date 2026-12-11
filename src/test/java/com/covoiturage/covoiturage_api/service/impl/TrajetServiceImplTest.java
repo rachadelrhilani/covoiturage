@@ -4,6 +4,7 @@ import com.covoiturage.covoiturage_api.dto.request.PointArretRequest;
 import com.covoiturage.covoiturage_api.dto.request.TrajetRequest;
 import com.covoiturage.covoiturage_api.dto.response.TrajetResponse;
 import com.covoiturage.covoiturage_api.entity.*;
+import com.covoiturage.covoiturage_api.enums.RoleUtilisateur;
 import com.covoiturage.covoiturage_api.enums.StatutReservation;
 import com.covoiturage.covoiturage_api.enums.StatutTrajet;
 import com.covoiturage.covoiturage_api.exception.AccessDeniedActionException;
@@ -13,7 +14,6 @@ import com.covoiturage.covoiturage_api.exception.ResourceNotFoundException;
 import com.covoiturage.covoiturage_api.mapper.PointArretMapper;
 import com.covoiturage.covoiturage_api.mapper.ReservationMapper;
 import com.covoiturage.covoiturage_api.mapper.TrajetMapper;
-import com.covoiturage.covoiturage_api.repository.ConducteurRepository;
 import com.covoiturage.covoiturage_api.repository.ReservationRepository;
 import com.covoiturage.covoiturage_api.repository.TrajetRepository;
 import com.covoiturage.covoiturage_api.repository.VehiculeRepository;
@@ -48,8 +48,6 @@ class TrajetServiceImplTest {
     @Mock
     private TrajetRepository trajetRepository;
     @Mock
-    private ConducteurRepository conducteurRepository;
-    @Mock
     private VehiculeRepository vehiculeRepository;
     @Mock
     private ReservationRepository reservationRepository;
@@ -64,6 +62,7 @@ class TrajetServiceImplTest {
     private TrajetServiceImpl trajetService;
 
     private Conducteur conducteur;
+    private Utilisateur conducteurUtilisateur;
     private Vehicule vehicule;
     private LocalDateTime departFutur;
 
@@ -75,6 +74,12 @@ class TrajetServiceImplTest {
                 .prenom("Hamid")
                 .email("hamid@test.com")
                 .build();
+        conducteurUtilisateur = Utilisateur.builder()
+                .id(1L)
+                .role(RoleUtilisateur.CONDUCTEUR)
+                .conducteur(conducteur)
+                .build();
+        conducteur.setUtilisateur(conducteurUtilisateur);
 
         vehicule = Vehicule.builder()
                 .id(10L)
@@ -95,10 +100,9 @@ class TrajetServiceImplTest {
                 new PointArretRequest("Casablanca", 1, departFutur.plusHours(1), new BigDecimal("40.00")),
                 new PointArretRequest("Marrakech", 2, departFutur.plusHours(4), new BigDecimal("120.00"))
         );
-        TrajetRequest request = new TrajetRequest(1L, 10L, 3, points);
+        TrajetRequest request = new TrajetRequest(10L, 3, points);
         TrajetResponse expectedResponse = mock(TrajetResponse.class);
 
-        when(conducteurRepository.findById(1L)).thenReturn(Optional.of(conducteur));
         when(vehiculeRepository.findDetailById(10L)).thenReturn(Optional.of(vehicule));
         when(pointArretMapper.toEntity(any(PointArretRequest.class))).thenAnswer(inv -> {
             PointArretRequest p = inv.getArgument(0);
@@ -111,7 +115,7 @@ class TrajetServiceImplTest {
         });
         when(trajetMapper.toResponse(any(Trajet.class))).thenReturn(expectedResponse);
 
-        TrajetResponse result = trajetService.publierTrajet(request);
+        TrajetResponse result = trajetService.publierTrajet(conducteurUtilisateur, request);
 
         assertThat(result).isEqualTo(expectedResponse);
         verify(trajetRepository).save(argThat(t ->
@@ -128,12 +132,11 @@ class TrajetServiceImplTest {
         Conducteur autreConducteur = Conducteur.builder().id(2L).build();
         vehicule.setConducteur(autreConducteur);
 
-        TrajetRequest request = new TrajetRequest(1L, 10L, 3, List.of());
+        TrajetRequest request = new TrajetRequest(10L, 3, List.of());
 
-        when(conducteurRepository.findById(1L)).thenReturn(Optional.of(conducteur));
         when(vehiculeRepository.findDetailById(10L)).thenReturn(Optional.of(vehicule));
 
-        assertThatThrownBy(() -> trajetService.publierTrajet(request))
+        assertThatThrownBy(() -> trajetService.publierTrajet(conducteurUtilisateur, request))
                 .isInstanceOf(AccessDeniedActionException.class)
                 .hasMessageContaining("propres véhicules");
 
@@ -143,12 +146,11 @@ class TrajetServiceImplTest {
     @Test
     @DisplayName("Publication trajet refusée : places proposées > capacité du véhicule (400)")
     void publierTrajet_PlacesDepassentCapacite_ThrowsBadRequest() {
-        TrajetRequest request = new TrajetRequest(1L, 10L, 5, List.of());
+        TrajetRequest request = new TrajetRequest(10L, 5, List.of());
 
-        when(conducteurRepository.findById(1L)).thenReturn(Optional.of(conducteur));
         when(vehiculeRepository.findDetailById(10L)).thenReturn(Optional.of(vehicule));
 
-        assertThatThrownBy(() -> trajetService.publierTrajet(request))
+        assertThatThrownBy(() -> trajetService.publierTrajet(conducteurUtilisateur, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Places proposées invalides");
     }
@@ -161,12 +163,11 @@ class TrajetServiceImplTest {
                 new PointArretRequest("Rabat", 0, passe, BigDecimal.ZERO),
                 new PointArretRequest("Casablanca", 1, passe.plusHours(1), new BigDecimal("40.00"))
         );
-        TrajetRequest request = new TrajetRequest(1L, 10L, 2, points);
+        TrajetRequest request = new TrajetRequest(10L, 2, points);
 
-        when(conducteurRepository.findById(1L)).thenReturn(Optional.of(conducteur));
         when(vehiculeRepository.findDetailById(10L)).thenReturn(Optional.of(vehicule));
 
-        assertThatThrownBy(() -> trajetService.publierTrajet(request))
+        assertThatThrownBy(() -> trajetService.publierTrajet(conducteurUtilisateur, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("dans le futur");
     }
@@ -178,12 +179,11 @@ class TrajetServiceImplTest {
                 new PointArretRequest("Rabat", 0, departFutur, new BigDecimal("10.00")),
                 new PointArretRequest("Casablanca", 1, departFutur.plusHours(1), new BigDecimal("40.00"))
         );
-        TrajetRequest request = new TrajetRequest(1L, 10L, 2, points);
+        TrajetRequest request = new TrajetRequest(10L, 2, points);
 
-        when(conducteurRepository.findById(1L)).thenReturn(Optional.of(conducteur));
         when(vehiculeRepository.findDetailById(10L)).thenReturn(Optional.of(vehicule));
 
-        assertThatThrownBy(() -> trajetService.publierTrajet(request))
+        assertThatThrownBy(() -> trajetService.publierTrajet(conducteurUtilisateur, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("égal à 0");
     }
@@ -195,12 +195,11 @@ class TrajetServiceImplTest {
                 new PointArretRequest("Rabat", 0, departFutur, BigDecimal.ZERO),
                 new PointArretRequest("rabat", 1, departFutur.plusHours(1), new BigDecimal("40.00"))
         );
-        TrajetRequest request = new TrajetRequest(1L, 10L, 2, points);
+        TrajetRequest request = new TrajetRequest(10L, 2, points);
 
-        when(conducteurRepository.findById(1L)).thenReturn(Optional.of(conducteur));
         when(vehiculeRepository.findDetailById(10L)).thenReturn(Optional.of(vehicule));
 
-        assertThatThrownBy(() -> trajetService.publierTrajet(request))
+        assertThatThrownBy(() -> trajetService.publierTrajet(conducteurUtilisateur, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("doublon");
     }
@@ -213,12 +212,11 @@ class TrajetServiceImplTest {
                 new PointArretRequest("Casablanca", 1, departFutur.plusHours(1), new BigDecimal("50.00")),
                 new PointArretRequest("Settat", 2, departFutur.plusHours(2), new BigDecimal("50.00"))
         );
-        TrajetRequest request = new TrajetRequest(1L, 10L, 2, points);
+        TrajetRequest request = new TrajetRequest(10L, 2, points);
 
-        when(conducteurRepository.findById(1L)).thenReturn(Optional.of(conducteur));
         when(vehiculeRepository.findDetailById(10L)).thenReturn(Optional.of(vehicule));
 
-        assertThatThrownBy(() -> trajetService.publierTrajet(request))
+        assertThatThrownBy(() -> trajetService.publierTrajet(conducteurUtilisateur, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("croissants");
     }
@@ -262,7 +260,7 @@ class TrajetServiceImplTest {
 
         when(trajetRepository.findDetailById(100L)).thenReturn(Optional.of(trajet));
 
-        assertThatThrownBy(() -> trajetService.terminerTrajet(100L, 1L))
+        assertThatThrownBy(() -> trajetService.terminerTrajet(100L, conducteurUtilisateur))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("après son heure de départ");
     }
@@ -280,7 +278,7 @@ class TrajetServiceImplTest {
         when(trajetRepository.findDetailById(100L)).thenReturn(Optional.of(trajet));
         when(trajetMapper.toResponse(trajet)).thenReturn(mock(TrajetResponse.class));
 
-        trajetService.terminerTrajet(100L, 1L);
+        trajetService.terminerTrajet(100L, conducteurUtilisateur);
 
         assertThat(trajet.getStatut()).isEqualTo(StatutTrajet.TERMINE);
     }
@@ -301,7 +299,7 @@ class TrajetServiceImplTest {
         when(trajetRepository.findDetailById(100L)).thenReturn(Optional.of(trajet));
         when(trajetMapper.toResponse(trajet)).thenReturn(mock(TrajetResponse.class));
 
-        trajetService.annulerTrajet(100L, 1L);
+        trajetService.annulerTrajet(100L, conducteurUtilisateur);
 
         assertThat(trajet.getStatut()).isEqualTo(StatutTrajet.ANNULE);
         assertThat(resa1.getStatut()).isEqualTo(StatutReservation.ANNULEE);

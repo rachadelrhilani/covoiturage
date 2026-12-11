@@ -13,6 +13,8 @@ import com.covoiturage.covoiturage_api.service.JwtService;
 import com.covoiturage.covoiturage_api.service.AuthService;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,7 @@ import java.util.Base64;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AuthServiceImpl implements AuthService {
 
     private final UtilisateurRepository utilisateurRepository;
@@ -41,20 +44,33 @@ public class AuthServiceImpl implements AuthService {
     public TokenResponse login(LoginRequest request) {
         Utilisateur user = utilisateurRepository.findByEmail(request.getEmail())
                 .filter(u -> passwordEncoder.matches(request.getMotDePasse(), u.getMotDePasse()) && u.isEnabled())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants invalides"));
+                .orElse(null);
+        if (user == null) {
+            log.warn("security_event=login_failure");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants invalides");
+        }
+        logAuthenticationEvent("login_success", user);
         return issueTokens(user);
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public TokenResponse refresh(RefreshRequest request) {
         String hash = hashToken(request.getRefreshToken());
         RefreshToken old = refreshTokenRepository.findByTokenHash(hash)
                 .filter(token -> !token.isRevoked() && token.getExpiresAt().isAfter(Instant.now()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token invalide ou expiré"));
+                .orElse(null);
+        if (old == null) {
+            log.warn("security_event=refresh_failure");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token invalide ou expiré");
+        }
         old.setRevoked(true);
         refreshTokenRepository.save(old);
-        if (!old.getUtilisateur().isEnabled()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Compte désactivé");
+        if (!old.getUtilisateur().isEnabled()) {
+            logAuthenticationEvent("refresh_rejected_disabled", old.getUtilisateur());
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Compte désactivé");
+        }
+        logAuthenticationEvent("refresh_success", old.getUtilisateur());
         return issueTokens(old.getUtilisateur());
     }
 
@@ -63,7 +79,11 @@ public class AuthServiceImpl implements AuthService {
     public void logout(RefreshRequest request) {
         refreshTokenRepository.findByTokenHash(hashToken(request.getRefreshToken()))
                 .filter(token -> !token.isRevoked() && token.getExpiresAt().isAfter(Instant.now()))
-                .ifPresent(token -> { token.setRevoked(true); refreshTokenRepository.save(token); });
+                .ifPresentOrElse(token -> {
+                    token.setRevoked(true);
+                    refreshTokenRepository.save(token);
+                    logAuthenticationEvent("logout_success", token.getUtilisateur());
+                }, () -> log.warn("security_event=logout_ignored_invalid_refresh_token"));
     }
 
     private TokenResponse issueTokens(Utilisateur user) {
@@ -75,6 +95,27 @@ public class AuthServiceImpl implements AuthService {
         return TokenResponse.builder().accessToken(jwtService.generateAccessToken(user)).refreshToken(refresh)
                 .tokenType("Bearer").expiresIn(jwtService.getAccessTokenDurationSeconds()).utilisateurId(user.getId())
                 .email(user.getEmail()).role(user.getRole()).build();
+    }
+
+    private void logAuthenticationEvent(String event, Utilisateur user) {
+        String oldUserId = MDC.get("user_id");
+        String oldRole = MDC.get("role");
+        MDC.put("user_id", String.valueOf(user.getId()));
+        MDC.put("role", user.getRole().name());
+        try {
+            log.info("security_event={}", event);
+        } finally {
+            restoreMdc("user_id", oldUserId);
+            restoreMdc("role", oldRole);
+        }
+    }
+
+    private void restoreMdc(String key, String previousValue) {
+        if (previousValue == null) {
+            MDC.remove(key);
+        } else {
+            MDC.put(key, previousValue);
+        }
     }
 
     private String hashToken(String token) {

@@ -1,0 +1,181 @@
+{
+  "info": {
+    "name": "Covoiturage API - sécurité JWT",
+    "description": "Scénarios d'authentification JWT, rotation/révocation, erreurs 401/403 et ownership.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{"key": "token", "value": "{{access_token}}", "type": "string"}]
+  },
+  "item": [
+    {
+      "name": "1 - Authentification et cycle des tokens",
+      "item": [
+        {
+          "name": "Login passager valide",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"email\": \"{{passenger_email}}\",\n  \"motDePasse\": \"{{demo_password}}\"\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/auth/login"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": [
+            "pm.test('Login valide: 200', () => pm.response.to.have.status(200));",
+            "const body = pm.response.json();",
+            "pm.environment.set('access_token', body.accessToken);",
+            "pm.environment.set('refresh_token', body.refreshToken);",
+            "pm.environment.set('passenger_access_token', body.accessToken);"
+          ]}}]
+        },
+        {
+          "name": "Login conducteur valide",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"email\": \"{{driver_email}}\",\n  \"motDePasse\": \"{{demo_password}}\"\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/auth/login"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": [
+            "pm.test('Login valide: 200', () => pm.response.to.have.status(200));",
+            "const body = pm.response.json();",
+            "pm.environment.set('access_token', body.accessToken);",
+            "pm.environment.set('refresh_token', body.refreshToken);",
+            "pm.environment.set('driver_access_token', body.accessToken);"
+          ]}}]
+        },
+        {
+          "name": "Login mauvais mot de passe (401)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"email\": \"{{passenger_email}}\",\n  \"motDePasse\": \"incorrect\"\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/auth/login"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Mauvais mot de passe: 401', () => pm.response.to.have.status(401));"]}}]
+        },
+        {
+          "name": "Refresh avec rotation",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/auth/refresh"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": [
+            "pm.test('Refresh: 200', () => pm.response.to.have.status(200));",
+            "const oldRefresh = pm.environment.get('refresh_token');",
+            "const body = pm.response.json();",
+            "pm.test('Le refresh token est renouvelé', () => pm.expect(body.refreshToken).not.eql(oldRefresh));",
+            "pm.environment.set('previous_refresh_token', oldRefresh);",
+            "pm.environment.set('access_token', body.accessToken);",
+            "pm.environment.set('refresh_token', body.refreshToken);"
+          ]}}]
+        },
+        {
+          "name": "Refresh token précédent (401)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"refreshToken\": \"{{previous_refresh_token}}\"\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/auth/refresh"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Ancien refresh token rejeté: 401', () => pm.response.to.have.status(401));"]}}]
+        },
+        {
+          "name": "Logout (révocation)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/auth/logout"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": [
+            "pm.test('Logout: 204', () => pm.response.to.have.status(204));",
+            "pm.environment.set('revoked_refresh_token', pm.environment.get('refresh_token'));"
+          ]}}]
+        },
+        {
+          "name": "Refresh après logout (401)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"refreshToken\": \"{{revoked_refresh_token}}\"\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/auth/refresh"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Refresh révoqué rejeté: 401', () => pm.response.to.have.status(401));"]}}]
+        }
+      ]
+    },
+    {
+      "name": "2 - Accès protégé et erreurs 401",
+      "item": [
+        {
+          "name": "GET protégé avec access token (200)",
+          "request": {"method": "GET", "url": {"raw": "{{base_url}}/api/passagers"}},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Access token valide: 200', () => pm.response.to.have.status(200));"]}}]
+        },
+        {
+          "name": "GET protégé sans token (401)",
+          "request": {"method": "GET", "url": {"raw": "{{base_url}}/api/passagers"}, "auth": {"type": "noauth"}},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Sans token: 401', () => pm.response.to.have.status(401));"]}}]
+        },
+        {
+          "name": "GET protégé avec access token expiré (401)",
+          "request": {"method": "GET", "header": [{"key": "Authorization", "value": "Bearer {{expired_access_token}}"}], "url": {"raw": "{{base_url}}/api/passagers"}, "auth": {"type": "noauth"}},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Access token expiré: 401', () => pm.response.to.have.status(401));"]}}]
+        }
+      ]
+    },
+    {
+      "name": "3 - Refus 403 par rôle et propriété",
+      "item": [
+        {
+          "name": "Passager publie un trajet (403)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}, {"key": "Authorization", "value": "Bearer {{passenger_access_token}}"}],
+            "body": {"mode": "raw", "raw": "{\n  \"vehiculeId\": {{vehicle_id}},\n  \"placesPropose\": 2,\n  \"pointsArret\": [\n    {\"ville\":\"Rabat\",\"ordre\":0,\"heureDePassage\":\"2027-01-20T10:00:00\",\"prix\":0},\n    {\"ville\":\"Casablanca\",\"ordre\":1,\"heureDePassage\":\"2027-01-20T12:00:00\",\"prix\":50}\n  ]\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/trajets"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Passager interdit de publier: 403', () => pm.response.to.have.status(403));"]}}]
+        },
+        {
+          "name": "Conducteur réserve une place (403)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}, {"key": "Authorization", "value": "Bearer {{driver_access_token}}"}],
+            "body": {"mode": "raw", "raw": "{\n  \"trajetId\": {{trip_id}},\n  \"villeMontee\": \"Rabat\",\n  \"villeDescente\": \"Casablanca\",\n  \"nbrPlaces\": 1\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/reservations"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Conducteur interdit de réserver: 403', () => pm.response.to.have.status(403));"]}}]
+        },
+        {
+          "name": "Passager consulte la réservation d'un autre (403)",
+          "request": {"method": "GET", "header": [{"key": "Authorization", "value": "Bearer {{passenger_access_token}}"}], "url": {"raw": "{{base_url}}/api/reservations/{{reservation_id}}"}, "auth": {"type": "noauth"}},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Réservation étrangère interdite: 403', () => pm.response.to.have.status(403));"]}}]
+        },
+        {
+          "name": "Conducteur modifie le véhicule d'un autre (403)",
+          "request": {
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}, {"key": "Authorization", "value": "Bearer {{driver_access_token}}"}],
+            "body": {"mode": "raw", "raw": "{\n  \"marque\": \"Test\",\n  \"modele\": \"Modele\",\n  \"immatriculation\": \"TEST-900\",\n  \"couleur\": \"Bleu\",\n  \"capacite\": 4\n}", "options": {"raw": {"language": "json"}}},
+            "url": {"raw": "{{base_url}}/api/vehicules/{{other_vehicle_id}}"},
+            "auth": {"type": "noauth"}
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Véhicule étranger interdit: 403', () => pm.response.to.have.status(403));"]}}]
+        }
+      ]
+    }
+  ]
+}

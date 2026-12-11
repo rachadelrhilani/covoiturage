@@ -21,8 +21,5 @@ public record VehiculeRequest(
         @NotNull(message = "La capacité est obligatoire")
         @Min(value = 1, message = "La capacité minimale est de 1 place passager")
         @Max(value = 8, message = "La capacité maximale est de 8 places passagers")
-        Integer capacite,
-
-        @NotNull(message = "L'identifiant du conducteur propriétaire est obligatoire")
-        Long conducteurId
+        Integer capacite
 ) {}

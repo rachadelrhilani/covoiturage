@@ -5,25 +5,31 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.core.env.Environment;
 import com.covoiturage.covoiturage_api.security.JwtAuthenticationFilter;
 
 @Configuration 
 @EnableWebSecurity 
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final SecurityErrorHandlers securityErrorHandlers;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final Environment environment;
 
     public SecurityConfig(SecurityErrorHandlers securityErrorHandlers,
-                          JwtAuthenticationFilter jwtAuthenticationFilter) {
+                          JwtAuthenticationFilter jwtAuthenticationFilter,
+                          Environment environment) {
         this.securityErrorHandlers = securityErrorHandlers;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.environment = environment;
     }
 
     @Bean 
@@ -47,7 +53,8 @@ public class SecurityConfig {
                 .authenticationEntryPoint(securityErrorHandlers)
                 .accessDeniedHandler(securityErrorHandlers)
             )
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(new RequestAuditFilter(environment), JwtAuthenticationFilter.class);
             return http.build();
     }
     @Bean

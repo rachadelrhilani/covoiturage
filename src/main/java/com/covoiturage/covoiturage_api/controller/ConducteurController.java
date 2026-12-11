@@ -9,7 +9,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import com.covoiturage.covoiturage_api.entity.Utilisateur;
 
 import java.util.List;
 
@@ -23,8 +26,11 @@ public class ConducteurController {
 
     @PostMapping
     @Operation(summary = "Créer un profil conducteur")
-    public ResponseEntity<ConducteurResponse> creerConducteur(@Valid @RequestBody ConducteurRequest request) {
-        ConducteurResponse response = conducteurService.creerConducteur(request);
+    @PreAuthorize("hasRole('CONDUCTEUR')")
+    public ResponseEntity<ConducteurResponse> creerConducteur(
+            @AuthenticationPrincipal Utilisateur utilisateur,
+            @Valid @RequestBody ConducteurRequest request) {
+        ConducteurResponse response = conducteurService.creerConducteur(utilisateur, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -40,12 +46,13 @@ public class ConducteurController {
         return ResponseEntity.ok(conducteurService.consulterConducteur(id));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/me")
     @Operation(summary = "Modifier le profil d'un conducteur")
+    @PreAuthorize("hasRole('CONDUCTEUR')")
     public ResponseEntity<ConducteurResponse> modifierConducteur(
-            @PathVariable Long id,
+            @AuthenticationPrincipal Utilisateur utilisateur,
             @Valid @RequestBody ConducteurRequest request) {
-        return ResponseEntity.ok(conducteurService.modifierConducteur(id, request));
+        return ResponseEntity.ok(conducteurService.modifierConducteur(utilisateur, request));
     }
 
     @GetMapping("/recherche")

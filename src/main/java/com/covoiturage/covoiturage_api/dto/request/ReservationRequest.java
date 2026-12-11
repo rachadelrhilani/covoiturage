@@ -5,9 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public record ReservationRequest(
-        @NotNull(message = "L'identifiant du passager est obligatoire")
-        Long passagerId,
-
         @NotNull(message = "L'identifiant du trajet est obligatoire")
         Long trajetId,
 

@@ -1,4 +1,4 @@
--- 1. Insertion des comptes utilisateurs (Mot de passe en clair pour vos tests Basic Auth : password123)
+-- Comptes de démonstration ; mot de passe partagé : password123 (haché avec BCrypt).
 INSERT INTO utilisateurs (id, email, mot_de_passe, role) VALUES
 (1, 'hamid.alami@email.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', 'CONDUCTEUR'),
 (2, 'youssef.bennani@email.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', 'CONDUCTEUR'),
@@ -41,39 +41,39 @@ ON CONFLICT (id) DO NOTHING;
 
 -- 5. Insertion des trajets
 INSERT INTO trajets (id, ville_depart, ville_arrivee, date_depart, places_propose, statut, conducteur_id, vehicule_id) VALUES
-(1, 'Rabat', 'Marrakech', '2026-11-25 17:00:00', 3, 'PUBLIE', 1, 1),
-(2, 'Casablanca', 'Fes', '2026-11-26 09:00:00', 3, 'PUBLIE', 2, 2),
-(3, 'Marrakech', 'Agadir', '2026-11-27 14:00:00', 2, 'PUBLIE', 3, 3),
-(4, 'Tanger', 'Rabat', '2026-11-28 08:30:00', 4, 'PUBLIE', 4, 4),
-(5, 'Fes', 'Oujda', '2026-11-29 10:00:00', 4, 'PUBLIE', 5, 5)
+(1, 'Rabat', 'Marrakech', '2027-01-10 17:00:00', 3, 'PUBLIE', 1, 1),
+(2, 'Casablanca', 'Fes', '2027-01-11 09:00:00', 3, 'PUBLIE', 2, 2),
+(3, 'Marrakech', 'Agadir', '2027-01-12 14:00:00', 2, 'PUBLIE', 3, 3),
+(4, 'Tanger', 'Rabat', '2027-01-13 08:30:00', 4, 'PUBLIE', 4, 4),
+(5, 'Fes', 'Oujda', '2027-01-14 10:00:00', 4, 'PUBLIE', 5, 5)
 ON CONFLICT (id) DO NOTHING;
 
 -- 6. Insertion des points d'arrêt
 INSERT INTO points_arret (id, ville, ordre, heure_de_passage, prix, trajet_id) VALUES
-(1, 'Rabat', 0, '2026-11-25 17:00:00', 0.00, 1),
-(2, 'Casablanca', 1, '2026-11-25 18:15:00', 40.00, 1),
-(3, 'Settat', 2, '2026-11-25 19:15:00', 70.00, 1),
-(4, 'Marrakech', 3, '2026-11-25 21:30:00', 120.00, 1),
-(5, 'Casablanca', 0, '2026-11-26 09:00:00', 0.00, 2),
-(6, 'Meknes', 1, '2026-11-26 11:30:00', 80.00, 2),
-(7, 'Fes', 2, '2026-11-26 12:30:00', 100.00, 2),
-(8, 'Marrakech', 0, '2026-11-27 14:00:00', 0.00, 3),
-(9, 'Agadir', 1, '2026-11-27 17:15:00', 90.00, 3),
-(10, 'Tanger', 0, '2026-11-28 08:30:00', 0.00, 4),
-(11, 'Kenitra', 1, '2026-11-28 10:45:00', 70.00, 4),
-(12, 'Rabat', 2, '2026-11-28 11:30:00', 90.00, 4),
-(13, 'Fes', 0, '2026-11-29 10:00:00', 0.00, 5),
-(14, 'Taza', 1, '2026-11-29 11:30:00', 50.00, 5),
-(15, 'Oujda', 2, '2026-11-29 14:00:00', 110.00, 5)
+(1, 'Rabat', 0, '2027-01-10 17:00:00', 0.00, 1),
+(2, 'Casablanca', 1, '2027-01-10 18:15:00', 40.00, 1),
+(3, 'Settat', 2, '2027-01-10 19:15:00', 70.00, 1),
+(4, 'Marrakech', 3, '2027-01-10 21:30:00', 120.00, 1),
+(5, 'Casablanca', 0, '2027-01-11 09:00:00', 0.00, 2),
+(6, 'Meknes', 1, '2027-01-11 11:30:00', 80.00, 2),
+(7, 'Fes', 2, '2027-01-11 12:30:00', 100.00, 2),
+(8, 'Marrakech', 0, '2027-01-12 14:00:00', 0.00, 3),
+(9, 'Agadir', 1, '2027-01-12 17:15:00', 90.00, 3),
+(10, 'Tanger', 0, '2027-01-13 08:30:00', 0.00, 4),
+(11, 'Kenitra', 1, '2027-01-13 10:45:00', 70.00, 4),
+(12, 'Rabat', 2, '2027-01-13 11:30:00', 90.00, 4),
+(13, 'Fes', 0, '2027-01-14 10:00:00', 0.00, 5),
+(14, 'Taza', 1, '2027-01-14 11:30:00', 50.00, 5),
+(15, 'Oujda', 2, '2027-01-14 14:00:00', 110.00, 5)
 ON CONFLICT (id) DO NOTHING;
 
 -- 7. Insertion des réservations
 INSERT INTO reservations (id, nbr_places, montant_total, date_reservation, ville_montee, ville_descente, statut, passager_id, trajet_id) VALUES
-(1, 1, 80.00, '2026-11-17', 'Casablanca', 'Meknes', 'CONFIRMEE', 1, 2),
-(2, 1, 90.00, '2026-11-17', 'Marrakech', 'Agadir', 'CONFIRMEE', 2, 3),
-(3, 2, 140.00, '2026-11-17', 'Tanger', 'Kenitra', 'CONFIRMEE', 3, 4),
-(4, 1, 50.00, '2026-11-17', 'Fes', 'Taza', 'CONFIRMEE', 4, 5),
-(5, 1, 60.00, '2026-11-17', 'Taza', 'Oujda', 'ANNULEE', 5, 5)
+(1, 1, 80.00, '2026-12-01', 'Casablanca', 'Meknes', 'CONFIRMEE', 1, 2),
+(2, 1, 90.00, '2026-12-01', 'Marrakech', 'Agadir', 'CONFIRMEE', 2, 3),
+(3, 2, 140.00, '2026-12-01', 'Tanger', 'Kenitra', 'CONFIRMEE', 3, 4),
+(4, 1, 50.00, '2026-12-01', 'Fes', 'Taza', 'CONFIRMEE', 4, 5),
+(5, 1, 60.00, '2026-12-01', 'Taza', 'Oujda', 'ANNULEE', 5, 5)
 ON CONFLICT (id) DO NOTHING;
 
 -- 8. Synchronisation des séquences PostgreSQL

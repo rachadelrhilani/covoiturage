@@ -1,6 +1,6 @@
 # Covoiturage API — Plateforme Backend Multi-Étapes
 
-API RESTful développée avec **Java 17** et **Spring Boot 4** permettant de gérer une plateforme de covoiturage interurbain avec itinéraires multi-étapes, tarification dynamique par segment, gestion automatique des places disponibles et cycle de vie complet des trajets.
+API RESTful développée avec **Java 17** et **Spring Boot 4** pour gérer une plateforme de covoiturage interurbain, sécurisée par JWT, avec itinéraires multi-étapes, réservations, tests d'intégration et centralisation des journaux.
 
 ---
 
@@ -12,9 +12,10 @@ API RESTful développée avec **Java 17** et **Spring Boot 4** permettant de gé
 - [Prérequis](#-prérequis)
 - [Installation et démarrage](#-installation-et-démarrage)
 - [Documentation API (Swagger)](#-documentation-api-swagger)
-- [Endpoints principaux](#-endpoints-principaux)
+- [Endpoints principaux et authentification](#-endpoints-principaux-et-authentification)
 - [Règles métier implémentées](#-règles-métier-implémentées)
-- [Tests unitaires](#-tests-unitaires)
+- [Tests](#-tests)
+- [Sécurité JWT, autorisations, Postman et observabilité](docs/security-observability.md)
 
 ---
 
@@ -35,12 +36,14 @@ API RESTful développée avec **Java 17** et **Spring Boot 4** permettant de gé
 | :--- | :--- |
 | **Langage & Core** | Java 17 (Records, Stream API, Java Time API) |
 | **Framework Backend** | Spring Boot 4.1.2, Spring Web MVC, Bean Validation |
-| **Persistance & ORM** | Spring Data JPA, Hibernate 6, Requêtes JPQL optimisées (`JOIN FETCH`) |
-| **Base de données** | PostgreSQL 16 |
+| **Persistance & ORM** | Spring Data JPA, Hibernate, requêtes JPQL optimisées (`JOIN FETCH`) |
+| **Base de données** | PostgreSQL 17 |
+| **Sécurité** | Spring Security stateless, JWT access/refresh, BCrypt |
+| **Observabilité** | Logback JSON, Logstash, Elasticsearch et Kibana |
 | **Conteneurisation** | Docker & Docker Compose |
 | **Mapping & Productivité** | MapStruct 1.6.3, Lombok, SLF4J |
 | **Documentation API** | Springdoc OpenAPI 3 (Swagger UI) |
-| **Tests & Qualité** | JUnit 5, Mockito, AssertJ |
+| **Tests & Qualité** | JUnit 5, Mockito, AssertJ, MockMvc, H2 |
 | **Build & Versioning** | Maven, Git & GitHub (`main`, `dev`) |
 
 ---
@@ -59,7 +62,8 @@ src/main/java/com/covoiturage/covoiturage_api/
 ├── enums/            # Énumérations (StatutTrajet, StatutReservation)
 ├── dto/              # Java Records pour les requêtes (request) et réponses (response)
 ├── mapper/           # Interfaces MapStruct pour la conversion Entité <-> DTO
-└── exception/        # Exceptions métier personnalisées & GlobalExceptionHandler (RFC 7807)
+├── security/         # Filtre JWT et règles d'ownership
+└── exception/        # Erreurs JSON normalisées (timestamp, code, type, message, chemin)
 ```
 
 ---
@@ -68,7 +72,8 @@ src/main/java/com/covoiturage/covoiturage_api/
 
 - **Java JDK 17** ou supérieur
 - **Maven 3.9+**
-- **Docker** et **Docker Compose** (pour la base de données PostgreSQL)
+- **Docker** et **Docker Compose** (PostgreSQL et stack Elasticsearch/Kibana)
+- Environ **4 Go de mémoire disponible** pour démarrer Elasticsearch et Kibana localement
 
 ---
 
@@ -80,17 +85,33 @@ git clone https://github.com/<votre-utilisateur>/covoiturage-api.git
 cd covoiturage-api
 ```
 
-### 2. Démarrer PostgreSQL avec Docker Compose
-```bash
-docker compose up -d
-```
-La base de données `covoiturage_db` sera accessible sur le port `5432` (utilisateur : `postgres`, mot de passe : `postgres`).
+### Démarrage recommandé : stack complète
 
-### 3. Compiler et lancer l'application Spring Boot
+À la racine du projet, créez un fichier `.env` local à partir de l'exemple, puis remplacez `JWT_SECRET` par une clé générée (ne réutilisez jamais la valeur d'exemple en production) :
 ```bash
-mvn clean spring-boot:run
+cp .env.example .env
+openssl rand -base64 32
+# Copier le résultat dans JWT_SECRET dans .env
+docker compose up --build -d
+docker compose ps
 ```
-L'API démarre sur `http://localhost:8080`.
+
+Services exposés uniquement sur la machine locale : API `http://localhost:8080`, PostgreSQL `localhost:5433`, Adminer `http://localhost:8081`, Kibana `http://localhost:5601` et Elasticsearch `http://localhost:9200`. Elasticsearch et Kibana sont configurés sans authentification pour le développement local : ne les exposez pas sur un réseau public.
+
+Si une ancienne stack tourne déjà, `docker compose up --build -d` recrée les services dont la configuration a changé et conserve les volumes nommés. Le mot de passe PostgreSQL est conservé dans le volume existant : mettez `POSTGRES_PASSWORD` dans `.env` à la valeur déjà configurée en base avant de redémarrer. Ne lancez pas `docker compose down -v` sauf si vous souhaitez supprimer les données.
+
+### Démarrage direct de l'API
+
+Lancez PostgreSQL et Elasticsearch/Logstash/Kibana séparément ou via Compose. Le shell Maven ne charge pas automatiquement `.env` : exportez les variables nécessaires, par exemple :
+```bash
+set -a
+. ./.env
+set +a
+export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/covoiturage_db
+export SPRING_DATASOURCE_PASSWORD="$POSTGRES_PASSWORD"
+mvn spring-boot:run
+```
+Pour lancer uniquement l'API sans Elasticsearch, ne définissez pas `SPRING_PROFILES_ACTIVE=docker`. L'API démarre sur `http://localhost:8080`.
 
 ---
 
@@ -102,43 +123,21 @@ Une fois l'application démarrée, l'interface interactive **Swagger UI** est ac
 
 ---
 
-## Endpoints principaux
+## Endpoints principaux et authentification
 
-### Conducteurs & Passagers
-| Méthode | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/api/conducteurs` | Inscrire un nouveau conducteur |
-| `GET` | `/api/conducteurs/{id}` | Consulter le profil d'un conducteur |
-| `PUT` | `/api/conducteurs/{id}` | Modifier le profil d'un conducteur |
-| `GET` | `/api/conducteurs/{id}/vehicules` | Lister les véhicules d'un conducteur |
-| `POST` | `/api/passagers` | Inscrire un nouveau passager |
-| `GET` | `/api/passagers/{id}` | Consulter le profil d'un passager |
-| `PUT` | `/api/passagers/{id}` | Modifier le profil d'un passager |
+Seuls `/api/auth/**`, Swagger et OpenAPI sont publics. Toute autre route `/api/**` requiert `Authorization: Bearer <accessToken>`. Le détail des routes, rôles, règles de propriété, exemples JWT, collection Postman et observabilité est dans [la documentation sécurité/observabilité](docs/security-observability.md).
 
-### Véhicules
-| Méthode | Endpoint | Description |
+| Méthode | Endpoint | Accès |
 | :--- | :--- | :--- |
-| `POST` | `/api/vehicules` | Ajouter un véhicule à un conducteur |
-| `GET` | `/api/vehicules/{id}` | Consulter le détail d'un véhicule |
-| `PUT` | `/api/vehicules/{id}` | Modifier un véhicule |
-| `DELETE` | `/api/vehicules/{id}?conducteurId={id}` | Supprimer un véhicule (si non utilisé dans un trajet) |
-
-### Trajets
-| Méthode | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/api/trajets` | Publier un trajet multi-étapes |
-| `GET` | `/api/trajets/{id}` | Consulter le détail complet d'un trajet |
-| `GET` | `/api/trajets/recherche` | Rechercher des trajets par segment, date, places et prix max |
-| `GET` | `/api/trajets/{id}/reservations?conducteurId={id}` | Lister les réservations d'un trajet |
-| `PATCH` | `/api/trajets/{id}/terminer?conducteurId={id}` | Marquer un trajet comme `TERMINE` |
-| `PATCH` | `/api/trajets/{id}/annuler?conducteurId={id}` | Annuler un trajet (`ANNULE`) et ses réservations |
-
-### Réservations
-| Méthode | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/api/reservations` | Réserver des places entre deux étapes |
-| `GET` | `/api/reservations/passager/{passagerId}` | Consulter les réservations d'un passager |
-| `PATCH` | `/api/reservations/{id}/annuler?passagerId={id}` | Annuler une réservation ($\ge$ 24h avant départ) |
+| `POST` | `/api/auth/register/conducteur` | Public |
+| `POST` | `/api/auth/register/passager` | Public |
+| `POST` | `/api/auth/login` | Public ; renvoie access et refresh tokens |
+| `POST` | `/api/auth/refresh` | Public ; rotation du refresh token |
+| `POST` | `/api/auth/logout` | Public ; révoque le refresh token fourni |
+| `GET/PUT` | `/api/conducteurs`, `/api/passagers`, `.../me` | Lecture pour utilisateur authentifié ; modification par rôle et profil courant |
+| `POST/GET/PUT/DELETE` | `/api/vehicules[/{id}]` | Conducteur propriétaire uniquement |
+| `POST/GET/PATCH` | `/api/trajets[/{id}]` | Publication, fin et annulation par le conducteur propriétaire ; recherche/détail authentifiés |
+| `POST/GET/PATCH` | `/api/reservations[/{id}]` | Passager ; seules ses réservations sont consultables/annulables |
 
 ---
 
@@ -155,16 +154,18 @@ Une fois l'application démarrée, l'interface interactive **Swagger UI** est ac
    - Le trajet passe automatiquement à `COMPLET` lorsque `placesRestantes == 0`, et repasse à `PUBLIE` si une annulation libère des places.
    - Un passager ne peut posséder qu'une seule réservation `CONFIRMEE` par trajet et peut annuler jusqu'à **24 heures avant le départ**.
    - L'annulation d'un trajet bascule toutes ses réservations `CONFIRMEE` vers `ANNULEE` dans la même transaction.
-4. **Gestion des erreurs normalisée (RFC 7807) :**
-   - `400 Bad Request` (validation / paramètres invalides), `403 Forbidden` (action non autorisée), `404 Not Found` (ressource inexistante), `409 Conflict` (violation d'une règle métier ou contrainte d'unicité).
+4. **Gestion des erreurs normalisée :** les erreurs JSON exposent `timestamp`, `code`, `type`, `message` et `chemin`. `401` indique une authentification absente/invalide, `403` un refus de rôle/propriété, `409` une règle métier ou une contrainte d'unicité.
 
 ---
 
-## Tests unitaires
+## Tests
 
-Le projet inclut une suite de **21 tests unitaires** (`TrajetServiceImplTest` et `ReservationServiceImplTest`) développée avec **JUnit 5**, **Mockito** et **AssertJ** couvrant l'ensemble des scénarios nominaux et des refus métier.
+La suite comprend des tests unitaires de services et des tests d'intégration de sécurité avec `@SpringBootTest`, `MockMvc` et une base H2 éphémère. Aucun conteneur externe n'est nécessaire pour lancer les tests.
 
-Pour exécuter les tests :
+Lancer toute la suite ou seulement les scénarios de sécurité :
 ```bash
 mvn test
+mvn -Dtest=SecurityIntegrationTest test
 ```
+
+Les comptes et trajets de démonstration sont insérés par `data.sql` au démarrage PostgreSQL. Le mot de passe de démonstration indiqué dans le script SQL ne doit jamais être utilisé pour un compte réel.
