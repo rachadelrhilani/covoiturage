@@ -15,6 +15,7 @@ API RESTful développée avec **Java 17** et **Spring Boot 4** pour gérer une p
 - [Endpoints principaux et authentification](#-endpoints-principaux-et-authentification)
 - [Règles métier implémentées](#-règles-métier-implémentées)
 - [Tests](#-tests)
+- [Fiche complète de test Postman](docs/guide-de-test.md)
 - [Sécurité JWT, autorisations, Postman et observabilité](docs/security-observability.md)
 
 ---
@@ -169,3 +170,5 @@ mvn -Dtest=SecurityIntegrationTest test
 ```
 
 Les comptes et trajets de démonstration sont insérés par `data.sql` au démarrage PostgreSQL. Le mot de passe de démonstration indiqué dans le script SQL ne doit jamais être utilisé pour un compte réel.
+
+Pour un parcours manuel complet dans Postman — démarrage, comptes, profils, véhicules, trajets, réservations, sécurité et Kibana — suivre la [fiche complète de test](docs/guide-de-test.md).
