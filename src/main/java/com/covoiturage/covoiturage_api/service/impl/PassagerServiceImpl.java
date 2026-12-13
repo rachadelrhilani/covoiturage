@@ -4,12 +4,15 @@ import com.covoiturage.covoiturage_api.dto.request.PassagerRequest;
 import com.covoiturage.covoiturage_api.dto.response.PassagerResponse;
 import com.covoiturage.covoiturage_api.dto.response.ReservationResponse;
 import com.covoiturage.covoiturage_api.entity.Passager;
+import com.covoiturage.covoiturage_api.entity.Utilisateur;
+import com.covoiturage.covoiturage_api.enums.RoleUtilisateur;
 import com.covoiturage.covoiturage_api.exception.BusinessRuleException;
 import com.covoiturage.covoiturage_api.exception.ResourceNotFoundException;
 import com.covoiturage.covoiturage_api.mapper.PassagerMapper;
 import com.covoiturage.covoiturage_api.mapper.ReservationMapper;
 import com.covoiturage.covoiturage_api.repository.PassagerRepository;
 import com.covoiturage.covoiturage_api.repository.ReservationRepository;
+import com.covoiturage.covoiturage_api.security.AuthenticatedUserProfiles;
 import com.covoiturage.covoiturage_api.service.PassagerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,13 +34,20 @@ public class PassagerServiceImpl implements PassagerService {
 
     @Override
     @Transactional
-    public PassagerResponse creerPassager(PassagerRequest request) {
+    public PassagerResponse creerPassager(Utilisateur utilisateur, PassagerRequest request) {
+        AuthenticatedUserProfiles.requireRole(utilisateur, RoleUtilisateur.PASSAGER);
+        if (utilisateur.getPassager() != null) {
+            throw new BusinessRuleException("Un profil passager est déjà associé à ce compte.");
+        }
+
         if (passagerRepository.existsByEmailIgnoreCase(request.email())) {
             log.warn("Création passager refusée : email déjà utilisé ({})", request.email());
             throw new BusinessRuleException("Un passager avec l'email '" + request.email() + "' existe déjà.");
         }
 
         Passager passager = passagerMapper.toEntity(request);
+        passager.setUtilisateur(utilisateur);
+        utilisateur.setPassager(passager);
         Passager saved = passagerRepository.save(passager);
 
         log.info("Passager créé avec succès : id={}, email={}", saved.getId(), saved.getEmail());
@@ -59,8 +69,9 @@ public class PassagerServiceImpl implements PassagerService {
 
     @Override
     @Transactional
-    public PassagerResponse modifierPassager(Long id, PassagerRequest request) {
-        Passager passager = findPassagerOrThrow(id);
+    public PassagerResponse modifierPassager(Utilisateur utilisateur, PassagerRequest request) {
+        Passager passager = AuthenticatedUserProfiles.requirePassager(utilisateur);
+        Long id = passager.getId();
 
         if (passagerRepository.existsEmailForOther(request.email(), id)) {
             log.warn("Modification passager {} refusée : email déjà utilisé ({})", id, request.email());
@@ -85,8 +96,8 @@ public class PassagerServiceImpl implements PassagerService {
     }
 
     @Override
-    public List<ReservationResponse> consulterHistoriqueReservations(Long passagerId) {
-        findPassagerOrThrow(passagerId);
+    public List<ReservationResponse> consulterHistoriqueReservations(Utilisateur utilisateur) {
+        Long passagerId = AuthenticatedUserProfiles.requirePassager(utilisateur).getId();
         return reservationRepository.findByPassagerId(passagerId).stream()
                 .map(reservationMapper::toResponse)
                 .toList();

@@ -6,13 +6,14 @@ import com.covoiturage.covoiturage_api.entity.Passager;
 import com.covoiturage.covoiturage_api.entity.PointArret;
 import com.covoiturage.covoiturage_api.entity.Reservation;
 import com.covoiturage.covoiturage_api.entity.Trajet;
+import com.covoiturage.covoiturage_api.entity.Utilisateur;
+import com.covoiturage.covoiturage_api.enums.RoleUtilisateur;
 import com.covoiturage.covoiturage_api.enums.StatutReservation;
 import com.covoiturage.covoiturage_api.enums.StatutTrajet;
 import com.covoiturage.covoiturage_api.exception.AccessDeniedActionException;
 import com.covoiturage.covoiturage_api.exception.BadRequestException;
 import com.covoiturage.covoiturage_api.exception.BusinessRuleException;
 import com.covoiturage.covoiturage_api.mapper.ReservationMapper;
-import com.covoiturage.covoiturage_api.repository.PassagerRepository;
 import com.covoiturage.covoiturage_api.repository.ReservationRepository;
 import com.covoiturage.covoiturage_api.repository.TrajetRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,14 +43,13 @@ class ReservationServiceImplTest {
     @Mock
     private TrajetRepository trajetRepository;
     @Mock
-    private PassagerRepository passagerRepository;
-    @Mock
     private ReservationMapper reservationMapper;
 
     @InjectMocks
     private ReservationServiceImpl reservationService;
 
     private Passager passager;
+    private Utilisateur passagerUtilisateur;
     private Trajet trajet;
 
     @BeforeEach
@@ -60,6 +60,12 @@ class ReservationServiceImplTest {
                 .prenom("Salma")
                 .email("salma@test.com")
                 .build();
+        passagerUtilisateur = Utilisateur.builder()
+                .id(1L)
+                .role(RoleUtilisateur.PASSAGER)
+                .passager(passager)
+                .build();
+        passager.setUtilisateur(passagerUtilisateur);
 
         trajet = Trajet.builder()
                 .id(10L)
@@ -80,36 +86,50 @@ class ReservationServiceImplTest {
     @Test
     @DisplayName("Réservation nominale : calcule le montant total et passe le trajet à COMPLET quand placesRestantes == 0")
     void reserverPlaces_ToutesPlaces_BasculeTrajetEnComplet() {
-        ReservationRequest request = new ReservationRequest(1L, 10L, "Casablanca", "Marrakech", 3);
+        ReservationRequest request = new ReservationRequest(10L, "Casablanca", "Marrakech", 3);
         ReservationResponse expectedResponse = mock(ReservationResponse.class);
 
-        when(passagerRepository.findById(1L)).thenReturn(Optional.of(passager));
         when(trajetRepository.findDetailById(10L)).thenReturn(Optional.of(trajet));
         when(reservationRepository.existsByPassagerIdAndTrajetIdAndStatut(1L, 10L, StatutReservation.CONFIRMEE))
                 .thenReturn(false);
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(inv -> inv.getArgument(0));
         when(reservationMapper.toResponse(any(Reservation.class))).thenReturn(expectedResponse);
 
-        ReservationResponse result = reservationService.reserverPlaces(request);
+        ReservationResponse result = reservationService.reserverPlaces(passagerUtilisateur, request);
 
         assertThat(result).isEqualTo(expectedResponse);
         assertThat(trajet.getStatut()).isEqualTo(StatutTrajet.COMPLET);
         verify(reservationRepository).save(argThat(r ->
                 r.getMontantTotal().compareTo(new BigDecimal("240.00")) == 0 &&
-                r.getStatut() == StatutReservation.CONFIRMEE
+                r.getStatut() == StatutReservation.CONFIRMEE &&
+                r.getPassager() == passager
         ));
+    }
+
+    @Test
+    @DisplayName("Réservation refusée : un conducteur ne peut pas agir comme passager")
+    void reserverPlaces_UtilisateurConducteur_ThrowsAccessDenied() {
+        Utilisateur conducteur = Utilisateur.builder()
+                .role(RoleUtilisateur.CONDUCTEUR)
+                .build();
+        ReservationRequest request = new ReservationRequest(10L, "Rabat", "Marrakech", 1);
+
+        assertThatThrownBy(() -> reservationService.reserverPlaces(conducteur, request))
+                .isInstanceOf(AccessDeniedActionException.class)
+                .hasMessageContaining("réservée aux passagers");
+
+        verifyNoInteractions(trajetRepository);
     }
 
     @Test
     @DisplayName("Réservation refusée : trajet n'est pas au statut PUBLIE (409)")
     void reserverPlaces_TrajetNonPublie_ThrowsBusinessRule() {
         trajet.setStatut(StatutTrajet.COMPLET);
-        ReservationRequest request = new ReservationRequest(1L, 10L, "Rabat", "Marrakech", 1);
+        ReservationRequest request = new ReservationRequest(10L, "Rabat", "Marrakech", 1);
 
-        when(passagerRepository.findById(1L)).thenReturn(Optional.of(passager));
         when(trajetRepository.findDetailById(10L)).thenReturn(Optional.of(trajet));
 
-        assertThatThrownBy(() -> reservationService.reserverPlaces(request))
+        assertThatThrownBy(() -> reservationService.reserverPlaces(passagerUtilisateur, request))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("pas disponible");
     }
@@ -117,14 +137,13 @@ class ReservationServiceImplTest {
     @Test
     @DisplayName("Réservation refusée : le passager a déjà une réservation CONFIRMEE sur ce trajet (409)")
     void reserverPlaces_DoublonPassager_ThrowsBusinessRule() {
-        ReservationRequest request = new ReservationRequest(1L, 10L, "Rabat", "Marrakech", 1);
+        ReservationRequest request = new ReservationRequest(10L, "Rabat", "Marrakech", 1);
 
-        when(passagerRepository.findById(1L)).thenReturn(Optional.of(passager));
         when(trajetRepository.findDetailById(10L)).thenReturn(Optional.of(trajet));
         when(reservationRepository.existsByPassagerIdAndTrajetIdAndStatut(1L, 10L, StatutReservation.CONFIRMEE))
                 .thenReturn(true);
 
-        assertThatThrownBy(() -> reservationService.reserverPlaces(request))
+        assertThatThrownBy(() -> reservationService.reserverPlaces(passagerUtilisateur, request))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("déjà une réservation confirmée");
     }
@@ -132,14 +151,13 @@ class ReservationServiceImplTest {
     @Test
     @DisplayName("Réservation refusée : nombre de places demandées > places restantes (409)")
     void reserverPlaces_PlacesInsuffisantes_ThrowsBusinessRule() {
-        ReservationRequest request = new ReservationRequest(1L, 10L, "Rabat", "Marrakech", 4);
+        ReservationRequest request = new ReservationRequest(10L, "Rabat", "Marrakech", 4);
 
-        when(passagerRepository.findById(1L)).thenReturn(Optional.of(passager));
         when(trajetRepository.findDetailById(10L)).thenReturn(Optional.of(trajet));
         when(reservationRepository.existsByPassagerIdAndTrajetIdAndStatut(1L, 10L, StatutReservation.CONFIRMEE))
                 .thenReturn(false);
 
-        assertThatThrownBy(() -> reservationService.reserverPlaces(request))
+        assertThatThrownBy(() -> reservationService.reserverPlaces(passagerUtilisateur, request))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("Places insuffisantes");
     }
@@ -147,14 +165,13 @@ class ReservationServiceImplTest {
     @Test
     @DisplayName("Réservation refusée : ville de montée située après la ville de descente (400)")
     void reserverPlaces_MonteeApresDescente_ThrowsBadRequest() {
-        ReservationRequest request = new ReservationRequest(1L, 10L, "Marrakech", "Rabat", 1);
+        ReservationRequest request = new ReservationRequest(10L, "Marrakech", "Rabat", 1);
 
-        when(passagerRepository.findById(1L)).thenReturn(Optional.of(passager));
         when(trajetRepository.findDetailById(10L)).thenReturn(Optional.of(trajet));
         when(reservationRepository.existsByPassagerIdAndTrajetIdAndStatut(1L, 10L, StatutReservation.CONFIRMEE))
                 .thenReturn(false);
 
-        assertThatThrownBy(() -> reservationService.reserverPlaces(request))
+        assertThatThrownBy(() -> reservationService.reserverPlaces(passagerUtilisateur, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("avant la ville de descente");
     }
@@ -162,14 +179,13 @@ class ReservationServiceImplTest {
     @Test
     @DisplayName("Réservation refusée : ville absente du parcours (400)")
     void reserverPlaces_VilleInexistante_ThrowsBadRequest() {
-        ReservationRequest request = new ReservationRequest(1L, 10L, "Rabat", "Agadir", 1);
+        ReservationRequest request = new ReservationRequest(10L, "Rabat", "Agadir", 1);
 
-        when(passagerRepository.findById(1L)).thenReturn(Optional.of(passager));
         when(trajetRepository.findDetailById(10L)).thenReturn(Optional.of(trajet));
         when(reservationRepository.existsByPassagerIdAndTrajetIdAndStatut(1L, 10L, StatutReservation.CONFIRMEE))
                 .thenReturn(false);
 
-        assertThatThrownBy(() -> reservationService.reserverPlaces(request))
+        assertThatThrownBy(() -> reservationService.reserverPlaces(passagerUtilisateur, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("ne fait pas partie de ce trajet");
     }
@@ -190,7 +206,7 @@ class ReservationServiceImplTest {
         when(reservationRepository.findDetailById(50L)).thenReturn(Optional.of(reservation));
         when(reservationMapper.toResponse(reservation)).thenReturn(mock(ReservationResponse.class));
 
-        reservationService.annulerReservation(50L, 1L);
+        reservationService.annulerReservation(50L, passagerUtilisateur);
 
         assertThat(reservation.getStatut()).isEqualTo(StatutReservation.ANNULEE);
         assertThat(trajet.getStatut()).isEqualTo(StatutTrajet.PUBLIE);
@@ -209,7 +225,7 @@ class ReservationServiceImplTest {
 
         when(reservationRepository.findDetailById(50L)).thenReturn(Optional.of(reservation));
 
-        assertThatThrownBy(() -> reservationService.annulerReservation(50L, 1L))
+        assertThatThrownBy(() -> reservationService.annulerReservation(50L, passagerUtilisateur))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("24 heures");
     }
@@ -226,7 +242,13 @@ class ReservationServiceImplTest {
 
         when(reservationRepository.findDetailById(50L)).thenReturn(Optional.of(reservation));
 
-        assertThatThrownBy(() -> reservationService.annulerReservation(50L, 99L))
+        Utilisateur autreUtilisateur = Utilisateur.builder()
+                .id(99L)
+                .role(RoleUtilisateur.PASSAGER)
+                .passager(Passager.builder().id(99L).build())
+                .build();
+
+        assertThatThrownBy(() -> reservationService.annulerReservation(50L, autreUtilisateur))
                 .isInstanceOf(AccessDeniedActionException.class)
                 .hasMessageContaining("propres réservations");
     }

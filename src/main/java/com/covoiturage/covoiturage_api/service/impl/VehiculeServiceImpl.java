@@ -3,14 +3,15 @@ package com.covoiturage.covoiturage_api.service.impl;
 import com.covoiturage.covoiturage_api.dto.request.VehiculeRequest;
 import com.covoiturage.covoiturage_api.dto.response.VehiculeResponse;
 import com.covoiturage.covoiturage_api.entity.Conducteur;
+import com.covoiturage.covoiturage_api.entity.Utilisateur;
 import com.covoiturage.covoiturage_api.entity.Vehicule;
 import com.covoiturage.covoiturage_api.exception.AccessDeniedActionException;
 import com.covoiturage.covoiturage_api.exception.BusinessRuleException;
 import com.covoiturage.covoiturage_api.exception.ResourceNotFoundException;
 import com.covoiturage.covoiturage_api.mapper.VehiculeMapper;
-import com.covoiturage.covoiturage_api.repository.ConducteurRepository;
 import com.covoiturage.covoiturage_api.repository.TrajetRepository;
 import com.covoiturage.covoiturage_api.repository.VehiculeRepository;
+import com.covoiturage.covoiturage_api.security.AuthenticatedUserProfiles;
 import com.covoiturage.covoiturage_api.service.VehiculeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,18 +27,13 @@ import java.util.List;
 public class VehiculeServiceImpl implements VehiculeService {
 
     private final VehiculeRepository vehiculeRepository;
-    private final ConducteurRepository conducteurRepository;
     private final TrajetRepository trajetRepository;
     private final VehiculeMapper vehiculeMapper;
 
     @Override
     @Transactional
-    public VehiculeResponse ajouterVehicule(VehiculeRequest request) {
-        Conducteur conducteur = conducteurRepository.findById(request.conducteurId())
-                .orElseThrow(() -> {
-                    log.warn("Ajout véhicule refusé : conducteur introuvable id={}", request.conducteurId());
-                    return new ResourceNotFoundException("Conducteur introuvable avec l'identifiant : " + request.conducteurId());
-                });
+    public VehiculeResponse ajouterVehicule(Utilisateur utilisateur, VehiculeRequest request) {
+        Conducteur conducteur = AuthenticatedUserProfiles.requireConducteur(utilisateur);
 
         if (vehiculeRepository.existsByImmatriculationIgnoreCase(request.immatriculation())) {
             log.warn("Ajout véhicule refusé : immatriculation déjà enregistrée ({})", request.immatriculation());
@@ -55,11 +51,12 @@ public class VehiculeServiceImpl implements VehiculeService {
 
     @Override
     @Transactional
-    public VehiculeResponse modifierVehicule(Long id, VehiculeRequest request) {
+    public VehiculeResponse modifierVehicule(Long id, Utilisateur utilisateur, VehiculeRequest request) {
         Vehicule vehicule = findVehiculeOrThrow(id);
+        Conducteur conducteur = AuthenticatedUserProfiles.requireConducteur(utilisateur);
 
-        if (!vehicule.getConducteur().getId().equals(request.conducteurId())) {
-            log.warn("Modification véhicule {} refusée : conducteur {} non propriétaire", id, request.conducteurId());
+        if (!vehicule.getConducteur().getId().equals(conducteur.getId())) {
+            log.warn("Modification véhicule {} refusée : conducteur {} non propriétaire", id, conducteur.getId());
             throw new AccessDeniedActionException("Vous ne pouvez modifier que vos propres véhicules.");
         }
 
@@ -76,17 +73,19 @@ public class VehiculeServiceImpl implements VehiculeService {
     }
 
     @Override
-    public VehiculeResponse consulterVehicule(Long id) {
-        return vehiculeMapper.toResponse(findVehiculeOrThrow(id));
+    public VehiculeResponse consulterVehicule(Long id, Utilisateur utilisateur) {
+        Vehicule vehicule = findVehiculeOrThrow(id);
+        Long conducteurId = AuthenticatedUserProfiles.requireConducteur(utilisateur).getId();
+        if (!vehicule.getConducteur().getId().equals(conducteurId)) {
+            log.warn("Consultation véhicule {} refusée : conducteur {} non propriétaire", id, conducteurId);
+            throw new AccessDeniedActionException("Vous ne pouvez consulter que vos propres véhicules.");
+        }
+        return vehiculeMapper.toResponse(vehicule);
     }
 
     @Override
-    public List<VehiculeResponse> listerVehiculesConducteur(Long conducteurId) {
-        if (!conducteurRepository.existsById(conducteurId)) {
-            log.warn("Liste véhicules refusée : conducteur introuvable id={}", conducteurId);
-            throw new ResourceNotFoundException("Conducteur introuvable avec l'identifiant : " + conducteurId);
-        }
-
+    public List<VehiculeResponse> listerVehiculesConducteur(Utilisateur utilisateur) {
+        Long conducteurId = AuthenticatedUserProfiles.requireConducteur(utilisateur).getId();
         return vehiculeRepository.findByConducteurId(conducteurId).stream()
                 .map(vehiculeMapper::toResponse)
                 .toList();
@@ -94,8 +93,9 @@ public class VehiculeServiceImpl implements VehiculeService {
 
     @Override
     @Transactional
-    public void supprimerVehicule(Long id, Long conducteurId) {
+    public void supprimerVehicule(Long id, Utilisateur utilisateur) {
         Vehicule vehicule = findVehiculeOrThrow(id);
+        Long conducteurId = AuthenticatedUserProfiles.requireConducteur(utilisateur).getId();
 
         if (!vehicule.getConducteur().getId().equals(conducteurId)) {
             log.warn("Suppression véhicule {} refusée : conducteur {} non propriétaire", id, conducteurId);

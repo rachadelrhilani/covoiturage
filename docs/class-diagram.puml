@@ -1,0 +1,70 @@
+@startuml
+hide methods
+skinparam classAttributeIconSize 0
+
+class Utilisateur {
+  id: Long
+  email: String
+  motDePasse: String (BCrypt)
+  role: RoleUtilisateur
+  enabled: boolean
+}
+
+class RefreshToken {
+  id: Long
+  tokenHash: String (SHA-256)
+  expiresAt: Instant
+  revoked: boolean
+  createdAt: Instant
+}
+
+class Conducteur {
+  id: Long
+  nom: String
+  numeroPermis: String
+}
+
+class Passager {
+  id: Long
+  nom: String
+  telephone: String
+}
+
+class Vehicule {
+  id: Long
+  marque: String
+  immatriculation: String
+  capacite: Integer
+}
+
+class Trajet {
+  id: Long
+  dateDepart: LocalDateTime
+  statut: StatutTrajet
+  placesPropose: Integer
+}
+
+class PointArret {
+  id: Long
+  ordre: Integer
+  ville: String
+  prix: BigDecimal
+}
+
+class Reservation {
+  id: Long
+  dateReservation: LocalDate
+  statut: StatutReservation
+  montantTotal: BigDecimal
+}
+
+Utilisateur "1" -- "0..*" RefreshToken : tokens hachés
+Utilisateur "1" -- "0..1" Conducteur
+Utilisateur "1" -- "0..1" Passager
+Conducteur "1" -- "0..*" Vehicule : possède
+Conducteur "1" -- "0..*" Trajet : publie
+Vehicule "1" -- "0..*" Trajet : utilisé pour
+Trajet "1" *-- "2..*" PointArret : étapes ordonnées
+Passager "1" -- "0..*" Reservation : effectue
+Trajet "1" -- "0..*" Reservation : reçoit
+@enduml

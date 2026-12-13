@@ -11,6 +11,7 @@ import org.mapstruct.MappingTarget;
 public interface ConducteurMapper {
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "utilisateur", ignore = true)
     @Mapping(target = "vehicules", ignore = true)
     @Mapping(target = "trajets", ignore = true)
     Conducteur toEntity(ConducteurRequest request);
@@ -18,6 +19,7 @@ public interface ConducteurMapper {
     ConducteurResponse toResponse(Conducteur conducteur);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "utilisateur", ignore = true)
     @Mapping(target = "vehicules", ignore = true)
     @Mapping(target = "trajets", ignore = true)
     void updateEntityFromRequest(ConducteurRequest request, @MappingTarget Conducteur conducteur);

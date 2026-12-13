@@ -1,0 +1,23 @@
+{
+  "id": "0bf1fcb4-c754-44be-9912-4c44b48a3ab2",
+  "name": "Covoiturage - sécurité locale",
+  "values": [
+    {"key": "base_url", "value": "http://localhost:8080", "enabled": true},
+    {"key": "passenger_email", "value": "salma.fassi@email.com", "enabled": true},
+    {"key": "driver_email", "value": "hamid.alami@email.com", "enabled": true},
+    {"key": "demo_password", "value": "password123", "enabled": true},
+    {"key": "access_token", "value": "", "enabled": true},
+    {"key": "refresh_token", "value": "", "enabled": true},
+    {"key": "previous_refresh_token", "value": "", "enabled": true},
+    {"key": "revoked_refresh_token", "value": "", "enabled": true},
+    {"key": "passenger_access_token", "value": "", "enabled": true},
+    {"key": "driver_access_token", "value": "", "enabled": true},
+    {"key": "expired_access_token", "value": "", "enabled": true},
+    {"key": "vehicle_id", "value": "1", "enabled": true},
+    {"key": "trip_id", "value": "1", "enabled": true},
+    {"key": "reservation_id", "value": "2", "enabled": true},
+    {"key": "other_vehicle_id", "value": "2", "enabled": true}
+  ],
+  "_postman_variable_scope": "environment",
+  "_postman_exported_using": "Postman/11"
+}

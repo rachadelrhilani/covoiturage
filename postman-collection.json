@@ -1,20 +1,15 @@
 {
   "info": {
-    "name": "Covoiturage API",
+    "name": "Covoiturage API (legacy - utiliser la collection sécurité JWT)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Collection générée depuis les contrôleurs Spring Boot du projet covoiturage-api. Authentification HTTP Basic (stateless). Routes /api/auth/** publiques."
+    "description": "Collection historique. Utilisez postman-security-collection.json pour les scénarios JWT et d'ownership à jour."
   },
   "auth": {
-    "type": "basic",
-    "basic": [
+    "type": "bearer",
+    "bearer": [
       {
-        "key": "username",
-        "value": "{{basic_username}}",
-        "type": "string"
-      },
-      {
-        "key": "password",
-        "value": "{{basic_password}}",
+        "key": "token",
+        "value": "{{access_token}}",
         "type": "string"
       }
     ]
@@ -1253,12 +1248,8 @@
       "value": "http://localhost:8080"
     },
     {
-      "key": "basic_username",
-      "value": "conducteur@example.com"
-    },
-    {
-      "key": "basic_password",
-      "value": "password123"
+      "key": "access_token",
+      "value": ""
     },
     {
       "key": "conducteurId",

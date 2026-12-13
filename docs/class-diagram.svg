@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="900" viewBox="0 0 1240 900" role="img" aria-labelledby="title desc">
+  <title id="title">Diagramme UML des classes de covoiturage</title>
+  <desc id="desc">Relations entre Utilisateur, RefreshToken, Conducteur, Passager, Vehicule, Trajet, PointArret et Reservation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#334155"/>
+    </marker>
+    <style>
+      text { font-family: Arial, sans-serif; fill: #0f172a; }
+      .title { font-size: 26px; font-weight: bold; }
+      .box { fill: #f8fafc; stroke: #334155; stroke-width: 2; rx: 8; }
+      .head { fill: #dbeafe; stroke: #334155; stroke-width: 2; rx: 8; }
+      .name { font-size: 18px; font-weight: bold; }
+      .attr { font-size: 14px; }
+      .edge { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .label { font-size: 13px; font-weight: bold; fill: #334155; }
+    </style>
+  </defs>
+  <text x="620" y="34" text-anchor="middle" class="title">Modèle de classes — covoiturage sécurisé</text>
+
+  <path class="edge" d="M310 115 L450 115"/><text x="380" y="104" text-anchor="middle" class="label">1 — 0..*</text>
+  <path class="edge" d="M180 200 L180 325"/><text x="192" y="270" class="label">1 — 0..1</text>
+  <path class="edge" d="M180 200 L180 640"/><text x="192" y="600" class="label">1 — 0..1</text>
+  <path class="edge" d="M330 405 L450 405"/><text x="390" y="394" text-anchor="middle" class="label">1 — 0..*</text>
+  <path class="edge" d="M740 405 L850 405"/><text x="795" y="394" text-anchor="middle" class="label">1 — 0..*</text>
+  <path class="edge" d="M1030 320 L1030 205"/><text x="1042" y="267" class="label">1 — 2..*</text>
+  <path class="edge" d="M330 485 L390 550 L800 550 L850 485"/><text x="600" y="544" text-anchor="middle" class="label">conducteur 1 — 0..* trajets</text>
+  <path class="edge" d="M180 810 L180 850 L850 850 L850 745"/><text x="510" y="844" text-anchor="middle" class="label">passager 1 — 0..* réservations</text>
+  <path class="edge" d="M1030 500 L1030 640"/><text x="1042" y="575" class="label">trajet 1 — 0..*</text>
+
+  <g transform="translate(50 60)">
+    <rect class="box" width="260" height="140"/><rect class="head" width="260" height="38"/>
+    <text class="name" x="130" y="26" text-anchor="middle">Utilisateur</text>
+    <text class="attr" x="14" y="62">id: Long</text><text class="attr" x="14" y="84">email: String</text>
+    <text class="attr" x="14" y="106">motDePasse: BCrypt</text><text class="attr" x="14" y="128">role, enabled</text>
+  </g>
+  <g transform="translate(450 60)">
+    <rect class="box" width="290" height="145"/><rect class="head" width="290" height="38"/>
+    <text class="name" x="145" y="26" text-anchor="middle">RefreshToken</text>
+    <text class="attr" x="14" y="64">id: Long</text><text class="attr" x="14" y="86">tokenHash: SHA-256</text>
+    <text class="attr" x="14" y="108">expiresAt, revoked</text><text class="attr" x="14" y="130">createdAt: Instant</text>
+  </g>
+  <g transform="translate(890 60)">
+    <rect class="box" width="280" height="145"/><rect class="head" width="280" height="38"/>
+    <text class="name" x="140" y="26" text-anchor="middle">PointArret</text>
+    <text class="attr" x="14" y="64">id: Long</text><text class="attr" x="14" y="86">ordre: Integer</text>
+    <text class="attr" x="14" y="108">ville: String</text><text class="attr" x="14" y="130">prix: BigDecimal</text>
+  </g>
+  <g transform="translate(50 325)">
+    <rect class="box" width="280" height="160"/><rect class="head" width="280" height="38"/>
+    <text class="name" x="140" y="26" text-anchor="middle">Conducteur</text>
+    <text class="attr" x="14" y="64">id: Long</text><text class="attr" x="14" y="86">nom, prénom</text>
+    <text class="attr" x="14" y="108">numeroPermis: String</text><text class="attr" x="14" y="130">utilisateur: Utilisateur</text>
+  </g>
+  <g transform="translate(450 325)">
+    <rect class="box" width="290" height="160"/><rect class="head" width="290" height="38"/>
+    <text class="name" x="145" y="26" text-anchor="middle">Vehicule</text>
+    <text class="attr" x="14" y="64">id: Long</text><text class="attr" x="14" y="86">marque, modèle</text>
+    <text class="attr" x="14" y="108">immatriculation: String</text><text class="attr" x="14" y="130">capacite: Integer</text>
+  </g>
+  <g transform="translate(850 325)">
+    <rect class="box" width="340" height="175"/><rect class="head" width="340" height="38"/>
+    <text class="name" x="170" y="26" text-anchor="middle">Trajet</text>
+    <text class="attr" x="14" y="64">id: Long</text><text class="attr" x="14" y="86">dateDepart: LocalDateTime</text>
+    <text class="attr" x="14" y="108">statut: StatutTrajet</text><text class="attr" x="14" y="130">placesPropose: Integer</text>
+    <text class="attr" x="14" y="152">conducteur, vehicule</text>
+  </g>
+  <g transform="translate(50 640)">
+    <rect class="box" width="280" height="170"/><rect class="head" width="280" height="38"/>
+    <text class="name" x="140" y="26" text-anchor="middle">Passager</text>
+    <text class="attr" x="14" y="64">id: Long</text><text class="attr" x="14" y="86">nom, prénom</text>
+    <text class="attr" x="14" y="108">telephone: String</text><text class="attr" x="14" y="130">utilisateur: Utilisateur</text>
+  </g>
+  <g transform="translate(850 640)">
+    <rect class="box" width="340" height="175"/><rect class="head" width="340" height="38"/>
+    <text class="name" x="170" y="26" text-anchor="middle">Reservation</text>
+    <text class="attr" x="14" y="64">id: Long</text><text class="attr" x="14" y="86">dateReservation: LocalDate</text>
+    <text class="attr" x="14" y="108">statut: StatutReservation</text><text class="attr" x="14" y="130">montantTotal: BigDecimal</text>
+    <text class="attr" x="14" y="152">passager, trajet</text>
+  </g>
+</svg>
