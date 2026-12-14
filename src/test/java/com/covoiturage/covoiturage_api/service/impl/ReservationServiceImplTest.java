@@ -1,6 +1,7 @@
 package com.covoiturage.covoiturage_api.service.impl;
 
 import com.covoiturage.covoiturage_api.dto.request.ReservationRequest;
+import com.covoiturage.covoiturage_api.dto.response.ReservationInfoDTO;
 import com.covoiturage.covoiturage_api.dto.response.ReservationResponse;
 import com.covoiturage.covoiturage_api.entity.Passager;
 import com.covoiturage.covoiturage_api.entity.PointArret;
@@ -13,6 +14,7 @@ import com.covoiturage.covoiturage_api.enums.StatutTrajet;
 import com.covoiturage.covoiturage_api.exception.AccessDeniedActionException;
 import com.covoiturage.covoiturage_api.exception.BadRequestException;
 import com.covoiturage.covoiturage_api.exception.BusinessRuleException;
+import com.covoiturage.covoiturage_api.exception.ResourceNotFoundException;
 import com.covoiturage.covoiturage_api.mapper.ReservationMapper;
 import com.covoiturage.covoiturage_api.repository.ReservationRepository;
 import com.covoiturage.covoiturage_api.repository.TrajetRepository;
@@ -36,7 +38,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class ReservationServiceImplTest {
+class  ReservationServiceImplTest {
 
     @Mock
     private ReservationRepository reservationRepository;
@@ -81,6 +83,31 @@ class ReservationServiceImplTest {
                 ))
                 .reservations(new ArrayList<>())
                 .build();
+    }
+
+    @Test
+    void consulterPourPaiementRetourneLeMontantEtLeProfilPassager() {
+        passagerUtilisateur.setId(99L);
+        BigDecimal montantTotal = new BigDecimal("19.90");
+        Reservation reservation = Reservation.builder()
+                .id(42L)
+                .statut(StatutReservation.ANNULEE)
+                .montantTotal(montantTotal)
+                .passager(passager)
+                .build();
+        when(reservationRepository.findById(42L)).thenReturn(Optional.of(reservation));
+
+        assertThat(reservationService.consulterPourPaiement(42L))
+                .isEqualTo(new ReservationInfoDTO(StatutReservation.ANNULEE, montantTotal, 1L));
+    }
+
+    @Test
+    void consulterPourPaiementSignaleUneReservationIntrouvable() {
+        when(reservationRepository.findById(42L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> reservationService.consulterPourPaiement(42L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("42");
     }
 
     @Test

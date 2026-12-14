@@ -1,6 +1,7 @@
 package com.covoiturage.covoiturage_api.service.impl;
 
 import com.covoiturage.covoiturage_api.dto.request.ReservationRequest;
+import com.covoiturage.covoiturage_api.dto.response.ReservationInfoDTO;
 import com.covoiturage.covoiturage_api.dto.response.ReservationResponse;
 import com.covoiturage.covoiturage_api.entity.Passager;
 import com.covoiturage.covoiturage_api.entity.PointArret;
@@ -108,6 +109,18 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         return reservationMapper.toResponse(reservation);
+    }
+
+    @Override
+    public ReservationInfoDTO consulterPourPaiement(Long reservationId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Réservation introuvable : " + reservationId));
+
+        return new ReservationInfoDTO(
+                reservation.getStatut(),
+                reservation.getMontantTotal(),
+                reservation.getPassager().getId()
+        );
     }
 
     @Override
