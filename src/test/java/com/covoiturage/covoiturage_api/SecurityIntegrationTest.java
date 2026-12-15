@@ -10,6 +10,10 @@ import com.covoiturage.covoiturage_api.entity.Vehicule;
 import com.covoiturage.covoiturage_api.enums.RoleUtilisateur;
 import com.covoiturage.covoiturage_api.enums.StatutReservation;
 import com.covoiturage.covoiturage_api.enums.StatutTrajet;
+import com.covoiturage.covoiturage_api.paiement.entity.Paiement;
+import com.covoiturage.covoiturage_api.paiement.enums.ModePaiement;
+import com.covoiturage.covoiturage_api.paiement.enums.StatutPaiement;
+import com.covoiturage.covoiturage_api.paiement.repository.PaiementRepository;
 import com.covoiturage.covoiturage_api.repository.ConducteurRepository;
 import com.covoiturage.covoiturage_api.repository.PassagerRepository;
 import com.covoiturage.covoiturage_api.repository.RefreshTokenRepository;
@@ -58,6 +62,7 @@ class SecurityIntegrationTest {
     @Autowired private VehiculeRepository vehiculeRepository;
     @Autowired private TrajetRepository trajetRepository;
     @Autowired private ReservationRepository reservationRepository;
+    @Autowired private PaiementRepository paiementRepository;
     @Autowired private RefreshTokenRepository refreshTokenRepository;
     @Autowired private JwtService jwtService;
     @Autowired private JwtProperties jwtProperties;
@@ -69,9 +74,12 @@ class SecurityIntegrationTest {
     private Vehicule vehiculeAutreConducteur;
     private Trajet trajet;
     private Reservation reservationAutrePassager;
+    private Paiement paiementPassager;
+    private Paiement paiementAutrePassager;
 
     @BeforeEach
     void preparerDonnees() {
+        paiementRepository.deleteAll();
         reservationRepository.deleteAll();
         refreshTokenRepository.deleteAll();
         trajetRepository.deleteAll();
@@ -106,6 +114,19 @@ class SecurityIntegrationTest {
                 .passager(autrePassager.getPassager())
                 .trajet(trajet)
                 .build());
+
+        Reservation reservationPassager = reservationRepository.saveAndFlush(Reservation.builder()
+                .nbrPlaces(1)
+                .montantTotal(new BigDecimal("50.00"))
+                .dateReservation(LocalDate.now())
+                .villeMontee("Rabat")
+                .villeDescente("Casablanca")
+                .statut(StatutReservation.CONFIRMEE)
+                .passager(passager.getPassager())
+                .trajet(trajet)
+                .build());
+        paiementPassager = creerPaiement(reservationPassager);
+        paiementAutrePassager = creerPaiement(reservationAutrePassager);
     }
 
     @Test
@@ -247,6 +268,34 @@ class SecurityIntegrationTest {
     }
 
     @Test
+    void passagerConsulteLeDetailDeSonPaiement() throws Exception {
+        mockMvc.perform(get("/api/paiements/{id}", paiementPassager.getId())
+                        .header("Authorization", bearer(login(passager).accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(paiementPassager.getId()))
+                .andExpect(jsonPath("$.montant").value(50.00))
+                .andExpect(jsonPath("$.mode").value("CARTE"))
+                .andExpect(jsonPath("$.statut").value("PAYE"))
+                .andExpect(jsonPath("$.reservationId").value(paiementPassager.getReservationId()));
+    }
+
+    @Test
+    void paiementInexistantRetourne404() throws Exception {
+        mockMvc.perform(get("/api/paiements/{id}", 999999L)
+                        .header("Authorization", bearer(login(passager).accessToken())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
+    void passagerNePeutPasConsulterLePaiementDUnAutrePassager() throws Exception {
+        mockMvc.perform(get("/api/paiements/{id}", paiementAutrePassager.getId())
+                        .header("Authorization", bearer(login(passager).accessToken())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+    }
+
+    @Test
     void conducteurNePeutPasModifierLeVehiculeDUnAutreConducteur() throws Exception {
         mockMvc.perform(put("/api/vehicules/{id}", vehiculeAutreConducteur.getId())
                         .header("Authorization", bearer(login(conducteur).accessToken()))
@@ -268,6 +317,16 @@ class SecurityIntegrationTest {
         mockMvc.perform(get("/api/vehicules/{id}", vehiculeAutreConducteur.getId())
                         .header("Authorization", bearer(login(autreConducteur).accessToken())))
                 .andExpect(status().isOk());
+    }
+
+    private Paiement creerPaiement(Reservation reservation) {
+        Paiement paiement = new Paiement();
+        paiement.setMontant(reservation.getMontantTotal());
+        paiement.setMode(ModePaiement.CARTE);
+        paiement.setStatut(StatutPaiement.PAYE);
+        paiement.setQuatreDerniersChiffres("0123");
+        paiement.setReservationId(reservation.getId());
+        return paiementRepository.saveAndFlush(paiement);
     }
 
     private Utilisateur creerConducteur(String email, String permis) {
