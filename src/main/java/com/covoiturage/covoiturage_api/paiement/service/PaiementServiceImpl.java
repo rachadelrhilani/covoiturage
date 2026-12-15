@@ -34,10 +34,7 @@ public class PaiementServiceImpl implements PaiementService{
     private final PaiementRepository paiementRepository;
     private final PaiementMapper paiementMapper;
 
-    @Override
-    public ReservationInfoDTO consulterReservation(Long reservationId) {
-        return reservationService.consulterPourPaiement(reservationId);
-    }
+    
 
     @Override
     @Transactional(readOnly = true)

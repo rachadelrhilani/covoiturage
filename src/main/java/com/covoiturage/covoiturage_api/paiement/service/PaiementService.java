@@ -9,7 +9,6 @@ import org.springframework.data.domain.Pageable;
 
 public interface PaiementService {
 
-    ReservationInfoDTO consulterReservation(Long reservationId);
 
     PaiementResponse consulterPaiement(Long paiementId, Utilisateur utilisateur);
 
