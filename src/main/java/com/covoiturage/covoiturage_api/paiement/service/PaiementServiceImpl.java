@@ -1,6 +1,7 @@
 package com.covoiturage.covoiturage_api.paiement.service;
 
 import com.covoiturage.covoiturage_api.dto.response.ReservationInfoDTO;
+import com.covoiturage.covoiturage_api.dto.response.ReservationResponse;
 import com.covoiturage.covoiturage_api.entity.Passager;
 import com.covoiturage.covoiturage_api.entity.Utilisateur;
 import com.covoiturage.covoiturage_api.enums.StatutReservation;
@@ -17,8 +18,13 @@ import com.covoiturage.covoiturage_api.paiement.repository.PaiementRepository;
 import com.covoiturage.covoiturage_api.security.AuthenticatedUserProfiles;
 import com.covoiturage.covoiturage_api.service.ReservationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -80,5 +86,25 @@ public class PaiementServiceImpl implements PaiementService{
         return paiementMapper.toResponse(paiementRepository.save(paiement));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Page<PaiementResponse> listerMesPaiements(Utilisateur utilisateur, Pageable pageable) {
+        AuthenticatedUserProfiles.requirePassager(utilisateur);
+
+        List<ReservationResponse> reservations = reservationService.mesReservations(utilisateur);
+
+        List<Long> reservationIds = new ArrayList<>();
+        for (ReservationResponse reservation : reservations) {
+            reservationIds.add(reservation.id());
+        }
+
+        if (reservationIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        Page<Paiement> paiements = paiementRepository.findByReservationIdIn(reservationIds, pageable);
+
+        return paiements.map(paiementMapper::toResponse);
+    }
 
 }
