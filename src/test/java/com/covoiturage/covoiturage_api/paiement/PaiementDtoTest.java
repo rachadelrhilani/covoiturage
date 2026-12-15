@@ -40,8 +40,8 @@ class PaiementDtoTest {
         assertThat(paiement.getQuatreDerniersChiffres()).isEqualTo("0123");
 
         paiement.setId(7L);
-        paiement.setStatut(StatutPaiement.EN_ATTENTE);
+        paiement.setStatut(StatutPaiement.PAYE);
         assertThat(mapper.toResponse(paiement))
-                .isEqualTo(new PaiementResponse(7L, 42L, montant, ModePaiement.CARTE, StatutPaiement.EN_ATTENTE));
+                .isEqualTo(new PaiementResponse(7L, 42L, montant, ModePaiement.CARTE, StatutPaiement.PAYE));
     }
 }
