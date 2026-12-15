@@ -36,7 +36,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class PaiementServiceTest {
+class PaiementServiceImplTest {
 
     @Mock
     private ReservationService reservationService;
@@ -44,13 +44,13 @@ class PaiementServiceTest {
     @Mock
     private PaiementRepository paiementRepository;
 
-    private PaiementService paiementService;
+    private PaiementServiceImpl paiementServiceImpl;
     private Utilisateur proprietaire;
     private Utilisateur autrePassager;
 
     @BeforeEach
     void setUp() {
-        paiementService = new PaiementService(reservationService, paiementRepository,
+        paiementServiceImpl = new PaiementServiceImpl(reservationService, paiementRepository,
                 Mappers.getMapper(PaiementMapper.class));
         proprietaire = utilisateurPassager(1L, "salma@test.com");
         autrePassager = utilisateurPassager(2L, "autre@test.com");
@@ -68,7 +68,7 @@ class PaiementServiceTest {
             return paiement;
         });
 
-        PaiementResponse response = paiementService.payer(proprietaire, request);
+        PaiementResponse response = paiementServiceImpl.payer(proprietaire, request);
 
         assertThat(response).isEqualTo(new PaiementResponse(7L, 42L, new BigDecimal("19.90"),
                 ModePaiement.CARTE, StatutPaiement.PAYE));
@@ -93,7 +93,7 @@ class PaiementServiceTest {
             return paiement;
         });
 
-        PaiementResponse response = paiementService.payer(proprietaire, request);
+        PaiementResponse response = paiementServiceImpl.payer(proprietaire, request);
 
         verify(paiementRepository).save(argThat(paiement ->
                 "0123".equals(paiement.getQuatreDerniersChiffres())));
@@ -115,7 +115,7 @@ class PaiementServiceTest {
             return paiement;
         });
 
-        PaiementResponse response = paiementService.payer(proprietaire, request);
+        PaiementResponse response = paiementServiceImpl.payer(proprietaire, request);
 
         verify(paiementRepository).save(argThat(paiement ->
                 paiement.getMode() == ModePaiement.ESPECES
@@ -133,7 +133,7 @@ class PaiementServiceTest {
                 .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
         when(paiementRepository.existsByReservationId(42L)).thenReturn(false);
 
-        assertThatThrownBy(() -> paiementService.payer(proprietaire, request))
+        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Les données de carte sont invalides.")
                 .hasMessageNotContaining(donneesSensibles)
@@ -148,7 +148,7 @@ class PaiementServiceTest {
         when(reservationService.consulterPourPaiement(42L))
                 .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
 
-        assertThatThrownBy(() -> paiementService.payer(autrePassager, request))
+        assertThatThrownBy(() -> paiementServiceImpl.payer(autrePassager, request))
                 .isInstanceOf(AccessDeniedActionException.class)
                 .hasMessageContaining("propres réservations");
 
@@ -161,7 +161,7 @@ class PaiementServiceTest {
         when(reservationService.consulterPourPaiement(42L))
                 .thenThrow(new ResourceNotFoundException("Réservation introuvable : 42"));
 
-        assertThatThrownBy(() -> paiementService.payer(proprietaire, request))
+        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("42");
 
@@ -174,7 +174,7 @@ class PaiementServiceTest {
         when(reservationService.consulterPourPaiement(42L))
                 .thenReturn(new ReservationInfoDTO(StatutReservation.ANNULEE, new BigDecimal("19.90"), 1L));
 
-        assertThatThrownBy(() -> paiementService.payer(proprietaire, request))
+        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("confirmée");
 
@@ -188,7 +188,7 @@ class PaiementServiceTest {
                 .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
         when(paiementRepository.existsByReservationId(42L)).thenReturn(true);
 
-        assertThatThrownBy(() -> paiementService.payer(proprietaire, request))
+        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("déjà été payée");
 
@@ -199,7 +199,7 @@ class PaiementServiceTest {
     void refuseDesDonneesInvalides() {
         PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), null, null);
 
-        assertThatThrownBy(() -> paiementService.payer(proprietaire, request))
+        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
                 .isInstanceOf(BadRequestException.class);
 
         verifyNoInteractions(reservationService, paiementRepository);
