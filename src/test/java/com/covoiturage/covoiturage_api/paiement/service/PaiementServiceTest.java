@@ -76,7 +76,70 @@ class PaiementServiceTest {
                 paiement.getMontant().compareTo(new BigDecimal("19.90")) == 0
                         && paiement.getMode() == ModePaiement.CARTE
                         && paiement.getStatut() == StatutPaiement.PAYE
+                        && "0123".equals(paiement.getQuatreDerniersChiffres())
                         && paiement.getReservationId().equals(42L)));
+    }
+
+    @Test
+    void neConserveQueLeDernierGroupeDeQuatreChiffresPourUneCarte() {
+        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.CARTE,
+                "4111 1111 1111 0123");
+        when(reservationService.consulterPourPaiement(42L))
+                .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
+        when(paiementRepository.existsByReservationId(42L)).thenReturn(false);
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(invocation -> {
+            Paiement paiement = invocation.getArgument(0);
+            paiement.setId(7L);
+            return paiement;
+        });
+
+        PaiementResponse response = paiementService.payer(proprietaire, request);
+
+        verify(paiementRepository).save(argThat(paiement ->
+                "0123".equals(paiement.getQuatreDerniersChiffres())));
+        assertThat(response.toString())
+                .doesNotContain("4111 1111 1111 0123")
+                .doesNotContain("4111111111110123")
+                .doesNotContain("0123");
+    }
+
+    @Test
+    void neConserveAucuneDonneeBancairePourUnPaiementEnEspeces() {
+        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.ESPECES, "0123");
+        when(reservationService.consulterPourPaiement(42L))
+                .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
+        when(paiementRepository.existsByReservationId(42L)).thenReturn(false);
+        when(paiementRepository.save(any(Paiement.class))).thenAnswer(invocation -> {
+            Paiement paiement = invocation.getArgument(0);
+            paiement.setId(7L);
+            return paiement;
+        });
+
+        PaiementResponse response = paiementService.payer(proprietaire, request);
+
+        verify(paiementRepository).save(argThat(paiement ->
+                paiement.getMode() == ModePaiement.ESPECES
+                        && paiement.getQuatreDerniersChiffres() == null));
+        assertThat(response).isEqualTo(new PaiementResponse(7L, 42L, new BigDecimal("19.90"),
+                ModePaiement.ESPECES, StatutPaiement.PAYE));
+    }
+
+    @Test
+    void refuseDesDonneesDeCarteInvalidesSansLesExposerDansLeMessage() {
+        String donneesSensibles = "4111-1111-1111-12A4";
+        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.CARTE,
+                donneesSensibles);
+        when(reservationService.consulterPourPaiement(42L))
+                .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
+        when(paiementRepository.existsByReservationId(42L)).thenReturn(false);
+
+        assertThatThrownBy(() -> paiementService.payer(proprietaire, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Les données de carte sont invalides.")
+                .hasMessageNotContaining(donneesSensibles)
+                .hasMessageNotContaining("4111");
+
+        verify(paiementRepository, never()).save(any(Paiement.class));
     }
 
     @Test

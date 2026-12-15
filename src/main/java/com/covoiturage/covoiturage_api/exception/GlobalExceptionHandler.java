@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -49,6 +50,14 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining(", "));
         log.warn("Erreur de validation [{}] : {}", request.getRequestURI(), errors);
         return buildProblemDetail(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", errors, request);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadableMessage(HttpMessageNotReadableException ex,
+                                                                    HttpServletRequest request) {
+        log.warn("Corps de requête illisible [{}]", request.getRequestURI());
+        return buildProblemDetail(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
+                "Le corps de la requête est invalide.", request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

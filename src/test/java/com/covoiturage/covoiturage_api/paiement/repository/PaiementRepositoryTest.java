@@ -40,7 +40,7 @@ class PaiementRepositoryTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"123", "12345", "12A4"})
+    @ValueSource(strings = {"123", "12345", "12A4", "4111111111110123"})
     void refuseUnSuffixeQuiNeContientPasExactementQuatreChiffres(String suffixe) {
         assertThatThrownBy(() -> repository.saveAndFlush(paiementAvecSuffixe(suffixe)))
                 .isInstanceOf(ConstraintViolationException.class);
