@@ -34,7 +34,7 @@ class PaiementRepositoryTest {
         Paiement paiement = repository.findById(id).orElseThrow();
         assertThat(paiement.getMontant()).isEqualByComparingTo("19.90");
         assertThat(paiement.getMode()).isEqualTo(ModePaiement.CARTE);
-        assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.EN_ATTENTE);
+        assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.PAYE);
         assertThat(paiement.getQuatreDerniersChiffres()).isEqualTo("0123");
         assertThat(paiement.getReservationId()).isEqualTo(42L);
     }
@@ -50,7 +50,7 @@ class PaiementRepositoryTest {
         Paiement paiement = new Paiement();
         paiement.setMontant(new BigDecimal("19.90"));
         paiement.setMode(ModePaiement.CARTE);
-        paiement.setStatut(StatutPaiement.EN_ATTENTE);
+        paiement.setStatut(StatutPaiement.PAYE);
         paiement.setQuatreDerniersChiffres(suffixe);
         paiement.setReservationId(42L);
         return paiement;
