@@ -58,4 +58,13 @@ public class PaiementController {
 
         return ResponseEntity.ok(paiements);
     }
+
+    @PostMapping("/{id}/remboursement")
+    @Operation(summary = "Rembourser un paiement PAYE dont la réservation est annulée")
+    @PreAuthorize("hasRole('PASSAGER')")
+    public ResponseEntity<PaiementResponse> rembourser(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Utilisateur utilisateur) {
+        return ResponseEntity.ok(paiementService.rembourser(id, utilisateur));
+    }
 }
