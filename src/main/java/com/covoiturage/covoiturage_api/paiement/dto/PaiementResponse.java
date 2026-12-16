@@ -5,6 +5,7 @@ import com.covoiturage.covoiturage_api.paiement.enums.StatutPaiement;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record PaiementResponse(
         @Schema(description = "Identifiant du paiement", example = "7")
@@ -19,6 +20,6 @@ public record PaiementResponse(
         @Schema(description = "Mode de paiement", example = "CARTE")
         ModePaiement mode,
 
-        @Schema(description = "Statut du paiement", example = "EN_ATTENTE")
+        @Schema(description = "Statut du paiement", example = "REMBOURSE")
         StatutPaiement statut
 ) {}
