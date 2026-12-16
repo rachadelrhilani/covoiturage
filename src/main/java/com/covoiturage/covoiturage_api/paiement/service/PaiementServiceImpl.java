@@ -34,8 +34,6 @@ public class PaiementServiceImpl implements PaiementService{
     private final PaiementRepository paiementRepository;
     private final PaiementMapper paiementMapper;
 
-    
-
     @Override
     @Transactional(readOnly = true)
     public PaiementResponse consulterPaiement(Long paiementId, Utilisateur utilisateur) {
@@ -102,6 +100,33 @@ public class PaiementServiceImpl implements PaiementService{
         Page<Paiement> paiements = paiementRepository.findByReservationIdIn(reservationIds, pageable);
 
         return paiements.map(paiementMapper::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public PaiementResponse rembourser(Long paiementId, Utilisateur utilisateur) {
+        Passager passager = AuthenticatedUserProfiles.requirePassager(utilisateur);
+
+        Paiement paiement = paiementRepository.findById(paiementId)
+                .orElseThrow(() -> new ResourceNotFoundException("Paiement introuvable : " + paiementId));
+
+        ReservationInfoDTO reservation = reservationService.consulterPourPaiement(paiement.getReservationId());
+
+        if (!reservation.proprietaireId().equals(passager.getId())) {
+            throw new AccessDeniedActionException("Vous ne pouvez rembourser que vos propres paiements.");
+        }
+
+        if (paiement.getStatut() != StatutPaiement.PAYE) {
+            throw new BusinessRuleException("Seul un paiement au statut PAYE peut être remboursé.");
+        }
+
+        if (reservation.statut() != StatutReservation.ANNULEE) {
+            throw new BusinessRuleException("Le remboursement n'est possible que si la réservation est annulée.");
+        }
+
+        paiement.setStatut(StatutPaiement.REMBOURSE);
+
+        return paiementMapper.toResponse(paiementRepository.save(paiement));
     }
 
 }
