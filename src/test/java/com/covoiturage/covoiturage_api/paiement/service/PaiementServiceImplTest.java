@@ -1,6 +1,7 @@
 package com.covoiturage.covoiturage_api.paiement.service;
 
 import com.covoiturage.covoiturage_api.dto.response.ReservationInfoDTO;
+import com.covoiturage.covoiturage_api.dto.response.ReservationResponse;
 import com.covoiturage.covoiturage_api.entity.Passager;
 import com.covoiturage.covoiturage_api.entity.Utilisateur;
 import com.covoiturage.covoiturage_api.enums.RoleUtilisateur;
@@ -24,8 +25,14 @@ import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -130,6 +137,43 @@ class PaiementServiceImplTest {
     }
 
     @Test
+    void refuseUnRemboursementPourUnPaiementIntrouvable() {
+        when(paiementRepository.findById(7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> paiementService.rembourser(7L, proprietaire))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("7");
+
+        verifyNoInteractions(reservationService);
+        verify(paiementRepository, never()).save(any(Paiement.class));
+    }
+
+    @Test
+    void refuseUnRemboursementDuPaiementDUnAutrePassager() {
+        simulerPaiementExistant();
+        simulerReservation(StatutReservation.ANNULEE, 2L);
+
+        assertThatThrownBy(() -> paiementService.rembourser(7L, proprietaire))
+                .isInstanceOf(AccessDeniedActionException.class)
+                .hasMessageContaining("propres paiements");
+
+        verify(paiementRepository, never()).save(any(Paiement.class));
+    }
+
+    @Test
+    void refuseUnRemboursementDUnPaiementDejaRembourse() {
+        Paiement paiement = simulerPaiementExistant();
+        paiement.setStatut(StatutPaiement.REMBOURSE);
+        simulerReservation(StatutReservation.ANNULEE, 1L);
+
+        assertThatThrownBy(() -> paiementService.rembourser(7L, proprietaire))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("PAYE");
+
+        verify(paiementRepository, never()).save(any(Paiement.class));
+    }
+
+    @Test
     void refuseUnUtilisateurNonProprietaire() {
         simulerReservation(StatutReservation.CONFIRMEE, 2L);
 
@@ -185,20 +229,76 @@ class PaiementServiceImplTest {
         verifyNoInteractions(reservationService, paiementRepository);
     }
 
+    @Test
+    void refuseUneDemandeSansIdentifiantDeReservation() {
+        PaiementRequest request = new PaiementRequest(null, MONTANT_RESERVATION, ModePaiement.CARTE, null);
+
+        assertThatThrownBy(() -> paiementService.payer(proprietaire, request))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(reservationService, paiementRepository);
+    }
+
+    @Test
+    void refuseUneDemandeNulle() {
+        assertThatThrownBy(() -> paiementService.payer(proprietaire, null))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(reservationService, paiementRepository);
+    }
+
+    @Test
+    void listeLesPaiementsDuPassagerAvecPagination() {
+        Pageable pageable = PageRequest.of(0, 10);
+        Paiement paiement = creerPaiement();
+        when(reservationService.mesReservations(proprietaire))
+                .thenReturn(List.of(creerReservationResponse()));
+        when(paiementRepository.findByReservationIdIn(List.of(42L), pageable))
+                .thenReturn(new PageImpl<>(List.of(paiement), pageable, 1));
+
+        Page<PaiementResponse> resultat = paiementService.listerMesPaiements(proprietaire, pageable);
+
+        assertThat(resultat.getTotalElements()).isEqualTo(1);
+        assertThat(resultat.getContent()).containsExactly(new PaiementResponse(7L, 42L,
+                MONTANT_RESERVATION, ModePaiement.CARTE, StatutPaiement.PAYE));
+    }
+
+    @Test
+    void retourneUnePageVideSiLePassagerNaAucuneReservation() {
+        Pageable pageable = PageRequest.of(0, 10);
+        when(reservationService.mesReservations(proprietaire)).thenReturn(List.of());
+
+        Page<PaiementResponse> resultat = paiementService.listerMesPaiements(proprietaire, pageable);
+
+        assertThat(resultat.getContent()).isEmpty();
+        assertThat(resultat.getTotalElements()).isZero();
+        verifyNoInteractions(paiementRepository);
+    }
+
     private void simulerReservation(StatutReservation statut, Long proprietaireId) {
         when(reservationService.consulterPourPaiement(42L))
                 .thenReturn(new ReservationInfoDTO(statut, MONTANT_RESERVATION, proprietaireId));
     }
 
-    private Paiement simulerPaiementExistant() {
+    private Paiement creerPaiement() {
         Paiement paiement = new Paiement();
         paiement.setId(7L);
         paiement.setReservationId(42L);
         paiement.setMontant(MONTANT_RESERVATION);
         paiement.setMode(ModePaiement.CARTE);
         paiement.setStatut(StatutPaiement.PAYE);
+        return paiement;
+    }
+
+    private Paiement simulerPaiementExistant() {
+        Paiement paiement = creerPaiement();
         when(paiementRepository.findById(7L)).thenReturn(Optional.of(paiement));
         return paiement;
+    }
+
+    private ReservationResponse creerReservationResponse() {
+        return new ReservationResponse(42L, 1L, 1L, "Salma Alaoui", "Settat", "Marrakech",
+                1, MONTANT_RESERVATION, LocalDate.of(2026, 12, 18), StatutReservation.CONFIRMEE);
     }
 
     private Utilisateur utilisateurPassager(Long id) {
