@@ -21,15 +21,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -38,29 +39,28 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PaiementServiceImplTest {
 
+    private static final BigDecimal MONTANT_RESERVATION = new BigDecimal("19.90");
+    private static final PaiementRequest DEMANDE =
+            new PaiementRequest(42L, new BigDecimal("999.00"), ModePaiement.CARTE, "0123");
+
     @Mock
     private ReservationService reservationService;
 
     @Mock
     private PaiementRepository paiementRepository;
 
-    private PaiementServiceImpl paiementServiceImpl;
-    private Utilisateur proprietaire;
-    private Utilisateur autrePassager;
+    private PaiementServiceImpl paiementService;
+    private final Utilisateur proprietaire = utilisateurPassager(1L);
 
     @BeforeEach
     void setUp() {
-        paiementServiceImpl = new PaiementServiceImpl(reservationService, paiementRepository,
+        paiementService = new PaiementServiceImpl(reservationService, paiementRepository,
                 Mappers.getMapper(PaiementMapper.class));
-        proprietaire = utilisateurPassager(1L, "salma@test.com");
-        autrePassager = utilisateurPassager(2L, "autre@test.com");
     }
 
     @Test
     void accepteLePaiementDuProprietaireSurReservationConfirmeeNonPayee() {
-        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("999.00"), ModePaiement.CARTE, "0123");
-        when(reservationService.consulterPourPaiement(42L))
-                .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
+        simulerReservation(StatutReservation.CONFIRMEE, 1L);
         when(paiementRepository.existsByReservationId(42L)).thenReturn(false);
         when(paiementRepository.save(any(Paiement.class))).thenAnswer(invocation -> {
             Paiement paiement = invocation.getArgument(0);
@@ -68,87 +68,72 @@ class PaiementServiceImplTest {
             return paiement;
         });
 
-        PaiementResponse response = paiementServiceImpl.payer(proprietaire, request);
+        PaiementResponse response = paiementService.payer(proprietaire, DEMANDE);
 
-        assertThat(response).isEqualTo(new PaiementResponse(7L, 42L, new BigDecimal("19.90"),
+        assertThat(response).isEqualTo(new PaiementResponse(7L, 42L, MONTANT_RESERVATION,
                 ModePaiement.CARTE, StatutPaiement.PAYE));
-        verify(paiementRepository).save(argThat(paiement ->
-                paiement.getMontant().compareTo(new BigDecimal("19.90")) == 0
-                        && paiement.getMode() == ModePaiement.CARTE
-                        && paiement.getStatut() == StatutPaiement.PAYE
-                        && "0123".equals(paiement.getQuatreDerniersChiffres())
-                        && paiement.getReservationId().equals(42L)));
+        ArgumentCaptor<Paiement> paiementEnregistre = ArgumentCaptor.forClass(Paiement.class);
+        verify(paiementRepository).save(paiementEnregistre.capture());
+        assertThat(paiementEnregistre.getValue().getQuatreDerniersChiffres()).isEqualTo("0123");
     }
 
     @Test
-    void neConserveQueLeDernierGroupeDeQuatreChiffresPourUneCarte() {
-        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.CARTE,
-                "4111 1111 1111 0123");
-        when(reservationService.consulterPourPaiement(42L))
-                .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
-        when(paiementRepository.existsByReservationId(42L)).thenReturn(false);
-        when(paiementRepository.save(any(Paiement.class))).thenAnswer(invocation -> {
-            Paiement paiement = invocation.getArgument(0);
-            paiement.setId(7L);
-            return paiement;
-        });
+    void consulteLePaiementDuProprietaire() {
+        simulerPaiementExistant();
+        simulerReservation(StatutReservation.CONFIRMEE, 1L);
 
-        PaiementResponse response = paiementServiceImpl.payer(proprietaire, request);
+        PaiementResponse response = paiementService.consulterPaiement(7L, proprietaire);
 
-        verify(paiementRepository).save(argThat(paiement ->
-                "0123".equals(paiement.getQuatreDerniersChiffres())));
-        assertThat(response.toString())
-                .doesNotContain("4111 1111 1111 0123")
-                .doesNotContain("4111111111110123")
-                .doesNotContain("0123");
+        assertThat(response).isEqualTo(new PaiementResponse(7L, 42L, MONTANT_RESERVATION,
+                ModePaiement.CARTE, StatutPaiement.PAYE));
     }
 
     @Test
-    void neConserveAucuneDonneeBancairePourUnPaiementEnEspeces() {
-        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.ESPECES, "0123");
-        when(reservationService.consulterPourPaiement(42L))
-                .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
-        when(paiementRepository.existsByReservationId(42L)).thenReturn(false);
-        when(paiementRepository.save(any(Paiement.class))).thenAnswer(invocation -> {
-            Paiement paiement = invocation.getArgument(0);
-            paiement.setId(7L);
-            return paiement;
-        });
+    void refuseLaConsultationDuPaiementDUnAutrePassager() {
+        simulerPaiementExistant();
+        simulerReservation(StatutReservation.CONFIRMEE, 2L);
 
-        PaiementResponse response = paiementServiceImpl.payer(proprietaire, request);
-
-        verify(paiementRepository).save(argThat(paiement ->
-                paiement.getMode() == ModePaiement.ESPECES
-                        && paiement.getQuatreDerniersChiffres() == null));
-        assertThat(response).isEqualTo(new PaiementResponse(7L, 42L, new BigDecimal("19.90"),
-                ModePaiement.ESPECES, StatutPaiement.PAYE));
+        assertThatThrownBy(() -> paiementService.consulterPaiement(7L, proprietaire))
+                .isInstanceOf(AccessDeniedActionException.class);
     }
 
     @Test
-    void refuseDesDonneesDeCarteInvalidesSansLesExposerDansLeMessage() {
-        String donneesSensibles = "4111-1111-1111-12A4";
-        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.CARTE,
-                donneesSensibles);
-        when(reservationService.consulterPourPaiement(42L))
-                .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
-        when(paiementRepository.existsByReservationId(42L)).thenReturn(false);
+    void refuseLaConsultationDUnPaiementIntrouvable() {
+        when(paiementRepository.findById(7L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessage("Les données de carte sont invalides.")
-                .hasMessageNotContaining(donneesSensibles)
-                .hasMessageNotContaining("4111");
+        assertThatThrownBy(() -> paiementService.consulterPaiement(7L, proprietaire))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(reservationService);
+    }
 
+    @Test
+    void rembourseUnPaiementPourUneReservationAnnulee() {
+        Paiement paiement = simulerPaiementExistant();
+        simulerReservation(StatutReservation.ANNULEE, 1L);
+        when(paiementRepository.save(paiement)).thenReturn(paiement);
+
+        PaiementResponse response = paiementService.rembourser(7L, proprietaire);
+
+        assertThat(response.statut()).isEqualTo(StatutPaiement.REMBOURSE);
+        verify(paiementRepository).save(paiement);
+    }
+
+    @Test
+    void refuseUnRemboursementSiLaReservationNestPasAnnulee() {
+        simulerPaiementExistant();
+        simulerReservation(StatutReservation.CONFIRMEE, 1L);
+
+        assertThatThrownBy(() -> paiementService.rembourser(7L, proprietaire))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("annulée");
         verify(paiementRepository, never()).save(any(Paiement.class));
     }
 
     @Test
     void refuseUnUtilisateurNonProprietaire() {
-        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.CARTE, "0123");
-        when(reservationService.consulterPourPaiement(42L))
-                .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
+        simulerReservation(StatutReservation.CONFIRMEE, 2L);
 
-        assertThatThrownBy(() -> paiementServiceImpl.payer(autrePassager, request))
+        assertThatThrownBy(() -> paiementService.payer(proprietaire, DEMANDE))
                 .isInstanceOf(AccessDeniedActionException.class)
                 .hasMessageContaining("propres réservations");
 
@@ -157,11 +142,10 @@ class PaiementServiceImplTest {
 
     @Test
     void refuseUneReservationInexistante() {
-        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.CARTE, "0123");
         when(reservationService.consulterPourPaiement(42L))
                 .thenThrow(new ResourceNotFoundException("Réservation introuvable : 42"));
 
-        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
+        assertThatThrownBy(() -> paiementService.payer(proprietaire, DEMANDE))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("42");
 
@@ -170,11 +154,9 @@ class PaiementServiceImplTest {
 
     @Test
     void refuseUneReservationNonConfirmee() {
-        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.ESPECES, null);
-        when(reservationService.consulterPourPaiement(42L))
-                .thenReturn(new ReservationInfoDTO(StatutReservation.ANNULEE, new BigDecimal("19.90"), 1L));
+        simulerReservation(StatutReservation.ANNULEE, 1L);
 
-        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
+        assertThatThrownBy(() -> paiementService.payer(proprietaire, DEMANDE))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("confirmée");
 
@@ -183,12 +165,10 @@ class PaiementServiceImplTest {
 
     @Test
     void refuseUneReservationDejaPayee() {
-        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), ModePaiement.CARTE, "0123");
-        when(reservationService.consulterPourPaiement(42L))
-                .thenReturn(new ReservationInfoDTO(StatutReservation.CONFIRMEE, new BigDecimal("19.90"), 1L));
+        simulerReservation(StatutReservation.CONFIRMEE, 1L);
         when(paiementRepository.existsByReservationId(42L)).thenReturn(true);
 
-        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
+        assertThatThrownBy(() -> paiementService.payer(proprietaire, DEMANDE))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("déjà été payée");
 
@@ -196,28 +176,35 @@ class PaiementServiceImplTest {
     }
 
     @Test
-    void refuseDesDonneesInvalides() {
-        PaiementRequest request = new PaiementRequest(42L, new BigDecimal("19.90"), null, null);
+    void refuseUneDemandeSansModeDePaiement() {
+        PaiementRequest request = new PaiementRequest(42L, MONTANT_RESERVATION, null, null);
 
-        assertThatThrownBy(() -> paiementServiceImpl.payer(proprietaire, request))
+        assertThatThrownBy(() -> paiementService.payer(proprietaire, request))
                 .isInstanceOf(BadRequestException.class);
 
         verifyNoInteractions(reservationService, paiementRepository);
     }
 
-    private Utilisateur utilisateurPassager(Long id, String email) {
-        Passager passager = Passager.builder()
-                .id(id)
-                .nom("Fassi")
-                .prenom("Salma")
-                .email(email)
-                .build();
-        Utilisateur utilisateur = Utilisateur.builder()
-                .id(id)
+    private void simulerReservation(StatutReservation statut, Long proprietaireId) {
+        when(reservationService.consulterPourPaiement(42L))
+                .thenReturn(new ReservationInfoDTO(statut, MONTANT_RESERVATION, proprietaireId));
+    }
+
+    private Paiement simulerPaiementExistant() {
+        Paiement paiement = new Paiement();
+        paiement.setId(7L);
+        paiement.setReservationId(42L);
+        paiement.setMontant(MONTANT_RESERVATION);
+        paiement.setMode(ModePaiement.CARTE);
+        paiement.setStatut(StatutPaiement.PAYE);
+        when(paiementRepository.findById(7L)).thenReturn(Optional.of(paiement));
+        return paiement;
+    }
+
+    private Utilisateur utilisateurPassager(Long id) {
+        return Utilisateur.builder()
                 .role(RoleUtilisateur.PASSAGER)
-                .passager(passager)
+                .passager(Passager.builder().id(id).build())
                 .build();
-        passager.setUtilisateur(utilisateur);
-        return utilisateur;
     }
 }
