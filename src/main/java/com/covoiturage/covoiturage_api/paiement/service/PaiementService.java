@@ -14,4 +14,6 @@ public interface PaiementService {
     PaiementResponse payer(Utilisateur utilisateur, PaiementRequest request);
 
     Page<PaiementResponse> listerMesPaiements(Utilisateur utilisateur, Pageable pageable);
+
+    PaiementResponse rembourser(Long paiementId, Utilisateur utilisateur);
 }
