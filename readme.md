@@ -172,3 +172,4 @@ mvn -Dtest=SecurityIntegrationTest test
 Les comptes et trajets de démonstration sont insérés par `data.sql` au démarrage PostgreSQL. Le mot de passe de démonstration indiqué dans le script SQL ne doit jamais être utilisé pour un compte réel.
 
 Pour un parcours manuel complet dans Postman — démarrage, comptes, profils, véhicules, trajets, réservations, sécurité et Kibana — suivre la [fiche complète de test](docs/guide-de-test.md).
+![CI Status](https://github.com/rachadelrhilani/covoiturage/actions/workflows/ci.yml/badge.svg)
