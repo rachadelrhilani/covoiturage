@@ -7,8 +7,8 @@ on:
     branches: ["main", "dev"]
 
 jobs:
-  build-and-test:
-    name: Build, Test & JaCoCo Coverage
+  build:
+    name: 1. Compilation (Build)
     runs-on: ubuntu-latest
 
     steps:
@@ -25,7 +25,29 @@ jobs:
       - name: Donner les droits d'exécution à mvnw
         run: chmod +x mvnw
 
-      - name: Compilation, Tests et Vérification JaCoCo (./mvnw verify)
+      - name: Compilation du projet (sans tests)
+        run: ./mvnw -B clean compile test-compile
+
+  test-and-coverage:
+    name: 2. Tests & Couverture JaCoCo
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout du code source
+        uses: actions/checkout@v4
+
+      - name: Configuration de Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Donner les droits d'exécution à mvnw
+        run: chmod +x mvnw
+
+      - name: Exécution des tests et vérification JaCoCo (./mvnw verify)
         run: ./mvnw -B verify
 
       - name: Publication du rapport de couverture JaCoCo (Artifact)
